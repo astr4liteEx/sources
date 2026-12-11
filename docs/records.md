@@ -19,6 +19,7 @@ chainkit's shared kinds or another tool's records:
 | cache_entry | `sources-cache-entry` |
 | snapshot | `sources-snapshot` |
 | ingest_run | `sources-ingest-run` |
+| bundle | `sources-bundle` |
 
 Each published schema is `schema/<kind>.schema.json`; the fact vocabulary is
 [schema/vocabulary.json](../schema/vocabulary.json). All are schema version 1.
@@ -63,7 +64,8 @@ keep the source's own identity (for hardware a model/product id; for a
 software dataset a product and release cycle). A built-in source's release is
 `origin: built-in` and `trust: built-in`, assigned locally; the pack cannot
 set either. The release is disabled by default and a fetch needs an explicit
-`--enable`. There is no store write in 03.3.
+`--enable`. A run writes only the record stream; add `--save` to commit the
+records, raw payload, ingest run and a live cache entry to the local store.
 
 ## Fact vocabulary, version 1
 
@@ -127,11 +129,13 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   URL/method/status/params, fetch time, content type, byte count, SHA-256 and
   optional blob reference. No headers or credentials.
 - **observation** — one normalized claim before a subject match: source entity,
-  predicate/value, the predicate's fixed unit, `as_of`, validity, confidence
-  and provenance.
+  predicate/value, the predicate's fixed unit, optional snapshot, `as_of`,
+  validity, confidence and provenance.
 - **fact** — an observation linked to a subject through a match. The
   provenance must name the raw observation, and a high-stakes fact must have a
-  confirmed or exact match. Status is `current`, `superseded`, `disputed`,
+  confirmed or exact match. An optional `snapshot_id` names the immutable
+  dataset the claim came from; a store refresh fills it when the refresh
+  produced one. Status is `current`, `superseded`, `disputed`,
   `stale` or `rejected`.
 - **match** — subject/revision, source entity, tier, method, confidence,
   status, granularity, reasons, optional evidence and override, and an
@@ -144,12 +148,18 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   blob reference, validators and hit count. The key never contains a subject,
   asset, hostname, path or report identifier.
 - **snapshot** — an immutable dataset at one `as_of`: dataset version,
-  generated/fetched times, payload digest, row count, coverage, status and
-  optional retention. A snapshot is not a fact.
+  assertion/generated/fetched times, payload digest, row count, coverage,
+  status and optional retention. The store fills `as_of` from the dataset
+  generation time when the source states none. A snapshot is not a fact.
 - **ingest_run** — one refresh transaction: start/end, request and byte
   counts, parse errors, observation count, new and previous snapshot IDs and
   status `committed`/`failed`/`partial`. A failed run commits nothing and
   names no new snapshot.
+- **bundle** — the first record of one versioned export: bundle version, tool
+  version, export time, whether raw observations and payloads are included,
+  and exact per-kind counts. It is never stored as a durable record; import
+  validates the counts before writing anything. See
+  [storage.md](storage.md).
 
 ## Append-only and supersedes
 

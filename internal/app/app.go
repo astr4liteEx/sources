@@ -31,11 +31,19 @@ func NewTool() *cli.Tool {
 			validateCommand(),
 			packCommand(),
 			fetchCommand(),
+			storeCommand(),
+			factsCommand(),
+			cacheCommand(),
+			snapshotCommand(),
+			exportCommand(),
+			importCommand(),
+			ingestCommand(),
 		},
 		Globals: func(cmd *cobra.Command) {
 			// cli handles --describe before cobra; the flag makes it visible
 			// in help as well.
 			cmd.PersistentFlags().Bool("describe", false, "Print one JSON description and exit")
+			cmd.PersistentFlags().String("data", "", "local data directory (default: SOURCES_DATA or $XDG_DATA_HOME/sources)")
 		},
 
 		// Add every kind this tool owns when a command first emits it. cli

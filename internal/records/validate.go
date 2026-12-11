@@ -304,6 +304,8 @@ func Decode(rec chainrecord.Rec) (any, []Problem) {
 		v = &Snapshot{}
 	case KindIngestRun:
 		v = &IngestRun{}
+	case KindBundle:
+		v = &Bundle{}
 	default:
 		return nil, []Problem{{Line: rec.Line, Field: "kind", Rule: RuleUnknownKind, Level: LevelError, Message: fmt.Sprintf("%q is not a sources record kind", rec.Kind)}}
 	}
@@ -570,6 +572,9 @@ func Validate(v any) []Problem {
 		c.extras(r.Extra)
 		c.id("id", r.ID)
 		c.id("source_release_id", r.SourceReleaseID)
+		if r.SnapshotID != "" {
+			c.id("snapshot_id", r.SnapshotID)
+		}
 		c.id("source_entity_id", r.SourceEntityID)
 		checkValue(c, r.Predicate, r.Value, r.Unit)
 		c.dateOrTime("as_of", r.AsOf, true)
@@ -593,6 +598,9 @@ func Validate(v any) []Problem {
 		c.rangeOrder(r.ValidFrom, r.ValidTo)
 		c.oneOf("confidence", r.Confidence, schema.ConfidenceLevels)
 		c.id("source_release_id", r.SourceReleaseID)
+		if r.SnapshotID != "" {
+			c.id("snapshot_id", r.SnapshotID)
+		}
 		c.provenance(r.Provenance, true)
 		c.assertionBeforeFetch(r.AsOf, r.Provenance)
 		c.oneOf("status", r.Status, schema.FactStatuses)
@@ -859,11 +867,39 @@ func Validate(v any) []Problem {
 			c.field = "hit_count"
 			c.add(RuleInvalidValue, "must not be negative")
 		}
+	case *Bundle:
+		c.extras(r.Extra)
+		c.field = "bundle_version"
+		if r.BundleVersion != 1 {
+			c.add(RuleSchemaVersion, "want 1")
+		}
+		c.field = "tool_version"
+		c.required("tool_version", r.ToolVersion)
+		c.time("exported_at", r.ExportedAt, true)
+		if !r.Complete {
+			c.field = "complete"
+			c.add(RuleInvalidValue, "an exported bundle must be complete")
+		}
+		if r.Counts == nil {
+			c.field = "counts"
+			c.add(RuleMissingField, "is required")
+		}
+		for kind, count := range r.Counts {
+			if _, ok := Kinds()[kind]; !ok || kind == KindBundle {
+				c.field = "counts"
+				c.add(RuleUnknownKind, "%q is not an exportable record kind", kind)
+			}
+			if count < 0 {
+				c.field = "counts." + kind
+				c.add(RuleInvalidValue, "must not be negative")
+			}
+		}
 	case *Snapshot:
 		c.extras(r.Extra)
 		c.id("id", r.ID)
 		c.id("source_release_id", r.SourceReleaseID)
 		c.required("dataset_version", r.DatasetVersion)
+		c.dateOrTime("as_of", r.AsOf, false)
 		c.time("generated_at", r.GeneratedAt, true)
 		c.time("fetched_at", r.FetchedAt, true)
 		c.sha256("payload_sha256", r.PayloadSHA256)
@@ -881,6 +917,14 @@ func Validate(v any) []Problem {
 			fetched, okFetched := schema.TimeValue(r.FetchedAt)
 			if okGen && okFetched && generated.After(fetched) {
 				c.field = "generated_at"
+				c.add(RuleInvalidValue, "must not be after fetched_at")
+			}
+		}
+		if r.AsOf != "" && r.FetchedAt != "" {
+			asserted, okAsserted := schema.TimeValue(r.AsOf)
+			fetched, okFetched := schema.TimeValue(r.FetchedAt)
+			if okAsserted && okFetched && asserted.After(fetched) {
+				c.field = "as_of"
 				c.add(RuleInvalidValue, "must not be after fetched_at")
 			}
 		}

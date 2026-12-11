@@ -223,4 +223,5 @@ The check is `sources pack validate <file>...` or
 `sources validate <file>...`; `sources pack describe <file>` emits the
 validated `sources-source-definition` record with both hashes. 03.2 defines
 the pack and record schema; 03.3 adds the two built-in packs, bounded fetch
-and fixture replay. A store, cache, matching and import are later steps.
+and fixture replay; 03.4 adds the local store, cache, snapshots and bundle
+import/export. Matching is a later step.

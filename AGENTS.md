@@ -13,8 +13,8 @@ step that names it.
   caches, matches, conflicts and provenance. It does not own the inventory
   (assetlist), verdicts (assetcheck), report content or knowledgebase content,
   and it must not depend on knowledgebase.
-- Local-first and Linux-only. One binary, local files, local storage later; no
-  server, daemon or hosted dependency.
+- Local-first and Linux-only. One binary, local files and a local SQLite store;
+  no server, daemon or hosted dependency.
 - JSON Lines records on the process boundary. Every record has `kind` and
   `schema_version`; unknown members are preserved and filters pass through
   records they do not own.
@@ -33,9 +33,10 @@ step that names it.
 
 - Step 03.2 defines the pack schema, records, vocabulary and validation.
   Step 03.3 adds the two built-in packs, bounded HTTPS egress, rate
-  limits/auth references and the `sources fetch` fixture/live surface. Do not
-  add the durable store/cache (03.4), matching (03.5), assetcheck integration
-  (03.6) or a custom pack/import (03.7) before their plan steps.
+  limits/auth references and the `sources fetch` fixture/live surface. Step
+  03.4 adds the local durable store, request cache, snapshots, per-predicate
+  policy and versioned export/import. Do not add matching (03.5), assetcheck
+  integration (03.6) or a custom pack (03.7) before their plan steps.
 - `scripts/check.sh` is CI and must pass. It runs `gofmt`, `go vet`, `go test`,
   a static build, the command smoke tests and ShellCheck when it is installed.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.

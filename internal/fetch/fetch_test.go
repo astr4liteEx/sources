@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/astr4liteEx/sources/internal/builtin"
+	"github.com/astr4liteEx/sources/internal/cache"
 	"github.com/astr4liteEx/sources/internal/egress"
 	"github.com/astr4liteEx/sources/internal/jsonx"
 	"github.com/astr4liteEx/sources/internal/pack"
 	"github.com/astr4liteEx/sources/internal/ratelimit"
 	"github.com/astr4liteEx/sources/internal/records"
+	"github.com/astr4liteEx/sources/internal/source"
 )
 
 func fixtureOptions(t *testing.T, id string) Options {
@@ -365,5 +367,100 @@ func TestKeylessAndKeyedRateLimits(t *testing.T) {
 	}
 	if sleeps == 0 {
 		t.Fatal("keyed limit did not wait after 60 requests")
+	}
+}
+
+func TestCacheLookupNegativeStaleAndPause(t *testing.T) {
+	src, err := builtin.Load("eol-network")
+	if err != nil {
+		t.Fatal(err)
+	}
+	responseData, err := builtin.ReadFile("fixtures/eol-network/response.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := *src.Pack
+	live.Request.URL = "https://source.example.test/api/v1/search?q={product}&per_page=50"
+	inputs := map[string]string{"product": "WS-C2960X-48FPD-L"}
+	requestURL := pack.RenderURL(live.Request.URL, inputs)
+	release := source.Release(&live, "built-in", "built-in", true, time.Now(), "")
+	fresh, err := cache.Entry(release, inputs, requestURL, responseData, time.Now(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(ctx context.Context, _ records.CacheKey) (*records.CacheEntry, []byte, bool, error) {
+		return fresh, responseData, true, nil
+	}
+	result, problems := Run(context.Background(), Options{
+		Pack: &live, Inputs: inputs, Live: true, Trust: "built-in", Origin: "built-in",
+		Enabled: true, CacheLookup: lookup,
+	})
+	if result == nil || !result.FromCache || len(result.Observations) == 0 {
+		t.Fatalf("fresh cache = %+v, %+v", result, problems)
+	}
+	for _, problem := range problems {
+		if problem.Level == LevelError {
+			t.Fatalf("fresh cache problem: %+v", problem)
+		}
+	}
+
+	negative, err := cache.Entry(release, inputs, requestURL, nil, time.Now(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, problems = Run(context.Background(), Options{
+		Pack: &live, Inputs: inputs, Live: true, Trust: "built-in", Origin: "built-in",
+		Enabled: true, CacheLookup: func(context.Context, records.CacheKey) (*records.CacheEntry, []byte, bool, error) {
+			return negative, nil, true, nil
+		},
+	})
+	if result == nil || !result.FromCache || len(result.Records) != 1 || len(result.Observations) != 0 {
+		t.Fatalf("negative cache = %+v", result)
+	}
+	found := false
+	for _, problem := range problems {
+		if problem.Rule == RuleCache && problem.Level == LevelWarning {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("negative cache problems = %+v", problems)
+	}
+
+	expired, err := cache.Entry(release, inputs, requestURL, responseData, time.Now().Add(-8*24*time.Hour), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := egress.NewClient()
+	client.AllowPrivate = true
+	client.Resolver = func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+	}
+	client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: 200, Status: "200 OK",
+			Header: http.Header{"Content-Type": []string{"application/json"}},
+			Body:   io.NopCloser(bytes.NewReader(responseData)), Request: r,
+		}, nil
+	})
+	result, problems = Run(context.Background(), Options{
+		Pack: &live, Inputs: inputs, Live: true, Trust: "built-in", Origin: "built-in",
+		Enabled: true, Client: client,
+		CacheLookup: func(context.Context, records.CacheKey) (*records.CacheEntry, []byte, bool, error) {
+			return expired, responseData, true, nil
+		},
+	})
+	if result == nil || result.FromCache || len(result.Observations) == 0 {
+		t.Fatalf("stale cache did not refetch: %+v, %+v", result, problems)
+	}
+
+	result, problems = Run(context.Background(), Options{
+		Pack: &live, Inputs: inputs, Live: true, Trust: "built-in", Origin: "built-in", Enabled: true,
+		PauseLookup: func(context.Context, string) (time.Time, bool, error) {
+			return time.Now().Add(time.Hour), true, nil
+		},
+	})
+	if result != nil || len(problems) != 1 || problems[0].Rule != RuleLimit {
+		t.Fatalf("pause = %+v, %+v", result, problems)
 	}
 }

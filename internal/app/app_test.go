@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -156,5 +157,75 @@ func TestNoNetwork(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
 		}
+	}
+}
+
+func TestLocalStoreCacheSnapshotAndBundleWorkflow(t *testing.T) {
+	data := t.TempDir()
+	for _, args := range [][]string{
+		{"store", "init", "--data", data},
+		{"fetch", "--builtin", "eol-network", "--fixture", "exact-and-similar", "--enable", "--save", "--data", data},
+		{"cache", "verify", "--data", data},
+	} {
+		code, _, stderr := run(t, args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
+		}
+	}
+	code, stdout, _ := run(t, "cache", "list", "--data", data)
+	if code != 0 || stdout != "" {
+		t.Fatalf("cache list = exit %d, %q", code, stdout)
+	}
+
+	code, stdout, stderr := run(t, "ingest", "../../testdata/records/valid/all.jsonl", "--data", data)
+	if code != 0 {
+		t.Fatalf("ingest: exit %d, stderr %q", code, stderr)
+	}
+	docs := documents(t, stdout)
+	if len(docs) != 1 || docs[0]["kind"] != "sources-ingest-run" {
+		t.Fatalf("ingest output = %v", docs)
+	}
+	code, stdout, _ = run(t, "facts", "list", "--current", "--data", data)
+	if code != 0 {
+		t.Fatalf("facts list: exit %d", code)
+	}
+	docs = documents(t, stdout)
+	if len(docs) != 1 || docs[0]["kind"] != "sources-fact" {
+		t.Fatalf("facts = %v", docs)
+	}
+	if _, ok := docs[0]["x-stale"].(bool); !ok {
+		t.Fatalf("fact has no derived stale marker: %v", docs[0])
+	}
+	if docs[0]["snapshot_id"] != "snap-acme-2026-12-01" {
+		t.Fatalf("fact snapshot_id = %v", docs[0]["snapshot_id"])
+	}
+	code, stdout, _ = run(t, "snapshot", "current", "--source-release", "srel-acme-lifecycle-1", "--data", data)
+	if code != 0 || !strings.Contains(stdout, "snap-acme-2026-12-01") {
+		t.Fatalf("snapshot current = exit %d, %q", code, stdout)
+	}
+
+	bundle := filepath.Join(t.TempDir(), "bundle.jsonl")
+	code, _, stderr = run(t, "export", "--out", bundle, "--data", data)
+	if code != 0 {
+		t.Fatalf("export: exit %d, stderr %q", code, stderr)
+	}
+	other := t.TempDir()
+	for _, args := range [][]string{
+		{"store", "init", "--data", other},
+		{"import", bundle, "--data", other},
+	} {
+		code, _, stderr := run(t, args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
+		}
+	}
+	code, stdout, _ = run(t, "facts", "list", "--current", "--data", other)
+	if code != 0 || !strings.Contains(stdout, "fact-acme-eol-1") ||
+		!strings.Contains(stdout, "snap-acme-2026-12-01") {
+		t.Fatalf("imported facts = exit %d, %q", code, stdout)
+	}
+	code, stdout, _ = run(t, "snapshot", "current", "--source-release", "srel-acme-lifecycle-1", "--data", other)
+	if code != 0 || !strings.Contains(stdout, "snap-acme-2026-12-01") {
+		t.Fatalf("imported current snapshot = exit %d, %q", code, stdout)
 	}
 }

@@ -6,12 +6,13 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.3. It defines the versioned source-pack authoring schema with
+This is step 03.4. It defines the versioned source-pack authoring schema with
 canonical content/policy hashes and offline fixture replay, the source-platform
-records (including cache and ingest run), the fact vocabulary, the two built-in
-packs (`eol-network` and `endoflife-date`) and a bounded `sources fetch`
-surface. Fetching is one explicit request or one deterministic fixture replay;
-storage, caching, matching and assetcheck integration arrive in later plan 03
+records, the fact vocabulary, the two built-in packs (`eol-network` and
+`endoflife-date`), a bounded `sources fetch` surface, and a local durable store
+with an append-only fact history, short-TTL request cache, negative cache,
+immutable snapshots, per-source/per-predicate policy and versioned
+export/import. Matching and assetcheck integration arrive in later plan 03
 steps. The default check uses no network and there is no knowledgebase
 dependency.
 
@@ -21,14 +22,16 @@ dependency.
   [docs/fetching.md](docs/fetching.md)
 - Records, vocabulary and append-only rules:
   [docs/records.md](docs/records.md)
+- Durable facts, request cache, snapshots, policy and bundles:
+  [docs/storage.md](docs/storage.md)
 - Machine schemas: [schema/](schema/) with
   [pack.schema.json](schema/pack.schema.json) and
   [vocabulary.json](schema/vocabulary.json)
 
 ## Boundaries
 
-- **Local-first and Linux-only.** One binary, local files, and local storage
-  later. No server, daemon, hosted service or shared database is required.
+- **Local-first and Linux-only.** One binary, local files and a local SQLite
+  store. No server, daemon, hosted service or shared database is required.
 - **JSON Lines on the process boundary.** Commands speak chainkit records with
   `kind` and `schema_version`, one JSON object per line. Help is text; records
   go to pipes.
@@ -61,6 +64,15 @@ sources validate <file>...       # check packs and records offline
 sources fetch --builtin eol-network --fixture exact-and-similar --enable
 sources fetch --builtin endoflife-date --fixture full-dataset --enable
 sources fetch --pack <file> --input name=value (--fixture <name>|--live)
+sources fetch ... --save  # commit records, raw payload, run and live cache
+sources store init [--data <dir>]
+sources facts list --current [--as-of <time>]
+sources cache list|verify|clear|pause
+sources snapshot list|show|current|pin|prune
+sources export --out <file> [--raw]
+sources import <file>
+sources ingest <fetch.jsonl>
+sources store backup --out <file> [--blobs]
 sources help        # usage and the current command surface
 sources --help      # usage on stdout
 ```
@@ -114,8 +126,12 @@ internal/ratelimit/   per-source token bucket and Retry-After pause
 internal/fetch/       fetch/replay pipeline and record assembly
 internal/builtin/     embedded built-in packs (eol.network, endoflife.date)
 internal/source/      pack-to-source-release and deterministic ids
+internal/blob/        content-addressed raw payload directory
+internal/cache/       request-cache key, TTL and verification rules
+internal/policy/      source and per-predicate policy resolution
+internal/store/       SQLite facts, cache, snapshots, bundles and backups
 schema/               published JSON Schemas and the vocabulary
-docs/                 pack, record and fetch documentation
+docs/                 pack, record, fetch and storage documentation
 testdata/             invented packs, golden fetch output and records
 scripts/check.sh      the gate and CI
 ```

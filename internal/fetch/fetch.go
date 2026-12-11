@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/astr4liteEx/sources/internal/cache"
 	"github.com/astr4liteEx/sources/internal/egress"
 	"github.com/astr4liteEx/sources/internal/jsonx"
 	"github.com/astr4liteEx/sources/internal/pack"
@@ -42,6 +43,7 @@ const (
 	RuleRecord  = "fetch.record"
 	RuleEmpty   = "fetch.empty"
 	RuleTimeout = "fetch.timeout"
+	RuleCache   = "fetch.cache"
 )
 
 // Problem is one fetch finding for the command to render.
@@ -49,6 +51,9 @@ type Problem struct {
 	Rule    string
 	Level   string
 	Message string
+	// RetryAfter carries a source-requested pause so the caller can persist
+	// it for later runs.
+	RetryAfter time.Duration
 }
 
 // Options are one fetch or fixture replay.
@@ -68,6 +73,13 @@ type Options struct {
 	// ReadFile reads a fixture path relative to the pack directory. It is
 	// set for embedded built-in packs; file packs use PackDir.
 	ReadFile func(string) ([]byte, error)
+	// CacheLookup reads a fresh disposable cache entry. A miss, a stale
+	// entry or an error falls through to the network; a cache problem is a
+	// warning, never a reason to lose a fact.
+	CacheLookup func(context.Context, records.CacheKey) (*records.CacheEntry, []byte, bool, error)
+	// PauseLookup returns a persisted source pause. A paused source does not
+	// send a request; local facts remain readable.
+	PauseLookup func(context.Context, string) (time.Time, bool, error)
 }
 
 // Result is the ordered record stream for one fetch.
@@ -77,6 +89,14 @@ type Result struct {
 	Raw          *records.RawObservation
 	Entities     []*records.SourceEntity
 	Observations []*records.Observation
+	// Payload, RequestURL, Inputs and FetchedAt let a caller persist the raw
+	// blob and a cache entry after the record stream commits.
+	Payload    []byte
+	RequestURL string
+	Inputs     map[string]string
+	FetchedAt  time.Time
+	FromCache  bool
+	Live       bool
 }
 
 // Run validates the declared input, fetches or replays one fixture, extracts
@@ -97,7 +117,9 @@ func Run(ctx context.Context, opts Options) (*Result, []Problem) {
 		status      = 200
 		contentType = "application/json"
 		redirected  bool
+		fromCache   bool
 	)
+	var problems []Problem
 	if opts.Fixture != "" {
 		fixture, ok := findFixture(opts.Pack, opts.Fixture)
 		if !ok {
@@ -145,34 +167,79 @@ func Run(ctx context.Context, opts Options) (*Result, []Problem) {
 			return nil, inputProblems(errs)
 		}
 		requestURL = pack.RenderURL(opts.Pack.Request.URL, inputs)
-		auth := authReference(opts)
-		limiter := rateLimiter(opts.Pack, auth)
-		client := opts.Client
-		if client == nil {
-			client = egress.NewClient()
+		keyRelease := source.Release(opts.Pack, opts.Origin, opts.Trust, opts.Enabled, time.Now(), "")
+		var cacheEntry *records.CacheEntry
+		if opts.CacheLookup != nil {
+			if _, key, keyErr := cache.Key(keyRelease, inputs, requestURL); keyErr != nil {
+				problems = append(problems, Problem{Rule: RuleCache, Level: LevelWarning, Message: "cache key: " + keyErr.Error()})
+			} else {
+				entry, body, ok, cacheErr := opts.CacheLookup(ctx, key)
+				switch {
+				case cacheErr != nil:
+					problems = append(problems, Problem{Rule: RuleCache, Level: LevelWarning, Message: "cache read: " + cacheErr.Error()})
+				case ok && cache.Fresh(entry, time.Now()):
+					cacheEntry = entry
+					if entry.Negative {
+						stamp, _ := schema.TimeValue(entry.FetchedAt)
+						if stamp.IsZero() {
+							stamp = time.Now()
+						}
+						release := source.Release(opts.Pack, opts.Origin, opts.Trust, opts.Enabled, stamp, "")
+						result := &Result{
+							Records: []any{release}, Release: release, RequestURL: requestURL,
+							Inputs: inputs, FetchedAt: stamp, FromCache: true, Live: true,
+						}
+						problem := Problem{
+							Rule: RuleCache, Level: LevelWarning,
+							Message: "negative cache is fresh; the source has no record for this query",
+						}
+						return result, append(problems, problem)
+					}
+					payload, status, contentType = body, 200, "application/json"
+					fetchedAt, _ = schema.TimeValue(entry.FetchedAt)
+					if fetchedAt.IsZero() {
+						fetchedAt = time.Now()
+					}
+					fromCache = true
+				}
+			}
 		}
-		userAgent := opts.UserAgent
-		if userAgent == "" {
-			userAgent = DefaultUserAgent()
-		}
-		host, err := requestHost(requestURL)
-		if err != nil {
-			return nil, []Problem{{Rule: RuleEgress, Level: LevelError, Message: err.Error()}}
-		}
-		response, err := client.Do(ctx, egress.Request{
-			URL: requestURL, DeclaredHost: host, Method: "GET",
-			Headers: opts.Pack.Request.Headers, Auth: auth,
-			Timeout:  time.Duration(opts.Pack.Request.TimeoutMS) * time.Millisecond,
-			MaxBytes: int64(opts.Pack.Request.MaxBytes), UserAgent: userAgent,
-			Limiter: limiter,
-		})
-		if err != nil {
-			return nil, []Problem{egressProblem(err)}
-		}
-		payload, status, contentType, redirected = response.Body, response.Status, response.ContentType, response.Redirected
-		fetchedAt = response.FetchedAt
-		if !opts.FetchedAt.IsZero() {
-			fetchedAt = opts.FetchedAt
+		if !fromCache && cacheEntry == nil {
+			if opts.PauseLookup != nil {
+				if pausedUntil, paused, pauseErr := opts.PauseLookup(ctx, opts.Pack.ID); pauseErr == nil && paused {
+					return nil, []Problem{{Rule: RuleLimit, Level: LevelError,
+						Message: fmt.Sprintf("source is paused until %s", pausedUntil.UTC().Format(time.RFC3339))}}
+				}
+			}
+			auth := authReference(opts)
+			limiter := rateLimiter(opts.Pack, auth)
+			client := opts.Client
+			if client == nil {
+				client = egress.NewClient()
+			}
+			userAgent := opts.UserAgent
+			if userAgent == "" {
+				userAgent = DefaultUserAgent()
+			}
+			host, err := requestHost(requestURL)
+			if err != nil {
+				return nil, []Problem{{Rule: RuleEgress, Level: LevelError, Message: err.Error()}}
+			}
+			response, err := client.Do(ctx, egress.Request{
+				URL: requestURL, DeclaredHost: host, Method: "GET",
+				Headers: opts.Pack.Request.Headers, Auth: auth,
+				Timeout:  time.Duration(opts.Pack.Request.TimeoutMS) * time.Millisecond,
+				MaxBytes: int64(opts.Pack.Request.MaxBytes), UserAgent: userAgent,
+				Limiter: limiter,
+			})
+			if err != nil {
+				return nil, []Problem{egressProblem(err)}
+			}
+			payload, status, contentType, redirected = response.Body, response.Status, response.ContentType, response.Redirected
+			fetchedAt = response.FetchedAt
+			if !opts.FetchedAt.IsZero() {
+				fetchedAt = opts.FetchedAt
+			}
 		}
 	}
 	if int64(len(payload)) > int64(opts.Pack.Request.MaxBytes) {
@@ -187,7 +254,6 @@ func Run(ctx context.Context, opts Options) (*Result, []Problem) {
 	if err != nil {
 		return nil, []Problem{{Rule: RuleParse, Level: LevelError, Message: err.Error()}}
 	}
-	var problems []Problem
 	if len(claims) == 0 {
 		problems = append(problems, Problem{Rule: RuleEmpty, Level: LevelWarning, Message: "source returned no observations"})
 	}
@@ -320,7 +386,9 @@ func Run(ctx context.Context, opts Options) (*Result, []Problem) {
 		}
 		problems = append(problems, Problem{Rule: RuleRecord, Level: LevelWarning, Message: issue.Message})
 	}
-	return &Result{Records: all, Release: release, Raw: raw, Entities: entities, Observations: observations}, problems
+	return &Result{Records: all, Release: release, Raw: raw, Entities: entities, Observations: observations,
+		Payload: payload, RequestURL: requestURL, Inputs: inputs, FetchedAt: fetchedAt,
+		FromCache: fromCache, Live: opts.Live}, problems
 }
 
 // DefaultUserAgent identifies the tool and a project contact page. An
@@ -440,7 +508,7 @@ func egressProblem(err error) Problem {
 	case errors.Is(err, egress.ErrContentType):
 		return Problem{Rule: RuleParse, Level: LevelError, Message: err.Error()}
 	case errors.As(err, &httpErr):
-		return Problem{Rule: RuleHTTP, Level: LevelError, Message: httpErr.Error()}
+		return Problem{Rule: RuleHTTP, Level: LevelError, Message: httpErr.Error(), RetryAfter: httpErr.RetryAfter}
 	case errors.Is(err, context.Canceled):
 		return Problem{Rule: RuleTimeout, Level: LevelError, Message: "request was canceled"}
 	case errors.Is(err, context.DeadlineExceeded):

@@ -18,7 +18,11 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	internal/jsonx/jsonx.go internal/validate/validate.go \
 	internal/egress/egress.go internal/ratelimit/ratelimit.go \
 	internal/fetch/fetch.go internal/source/source.go internal/builtin/builtin.go \
-	internal/app/fetch.go \
+	internal/app/fetch.go internal/app/store.go \
+	internal/blob/blob.go internal/cache/cache.go internal/policy/policy.go \
+	internal/store/store.go internal/store/commit.go internal/store/facts.go \
+	internal/store/cache.go internal/store/snapshots.go internal/store/state.go \
+	internal/store/bundle.go internal/store/files.go internal/store/policy.go \
 	internal/builtin/packs/eol-network.yaml internal/builtin/packs/endoflife-date.yaml \
 	internal/builtin/packs/fixtures/eol-network/request.json \
 	internal/builtin/packs/fixtures/eol-network/response.json \
@@ -27,6 +31,7 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	internal/builtin/packs/fixtures/endoflife-date/response.json \
 	internal/builtin/packs/fixtures/endoflife-date/observations.jsonl \
 	internal/version/version.go docs/packs.md docs/records.md docs/fetching.md \
+	docs/storage.md \
 	testdata/golden/fetch-eol-network.jsonl testdata/golden/fetch-endoflife-date.jsonl \
 	schema/pack.schema.json schema/vocabulary.json \
 	schema/sources-source-definition.schema.json schema/sources-source-release.schema.json \
@@ -35,7 +40,7 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	schema/sources-observation.schema.json schema/sources-fact.schema.json \
 	schema/sources-match.schema.json schema/sources-conflict.schema.json \
 	schema/sources-cache-entry.schema.json schema/sources-snapshot.schema.json \
-	schema/sources-ingest-run.schema.json \
+	schema/sources-ingest-run.schema.json schema/sources-bundle.schema.json \
 	testdata/packs/valid/acme-lifecycle.yaml testdata/packs/valid/request.json \
 	testdata/packs/valid/response.json testdata/packs/valid/observations.jsonl \
 	testdata/records/valid/all.jsonl \
@@ -117,6 +122,26 @@ echo "== smoke"
 	grep -Fq '"kind":"sources-observation"'
 "$tmp/sources" fetch --builtin endoflife-date --fixture full-dataset --enable |
 	grep -Fq '"predicate":"support_status"'
+data="$tmp/data"
+imported="$tmp/imported"
+"$tmp/sources" store init --data "$data"
+"$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar --enable --save --data "$data" |
+	grep -Fq '"kind":"sources-raw-observation"'
+"$tmp/sources" cache verify --data "$data"
+"$tmp/sources" ingest testdata/records/valid/all.jsonl --data "$data" >/dev/null
+"$tmp/sources" facts list --current --data "$data" |
+	grep -Fq '"x-stale"'
+"$tmp/sources" snapshot current --source-release srel-acme-lifecycle-1 --data "$data" |
+	grep -Fq '"kind":"sources-snapshot"'
+"$tmp/sources" store backup --out "$tmp/backup.sqlite" --data "$data"
+"$tmp/sources" export --out "$tmp/bundle.jsonl" --data "$data"
+grep -Fq '"kind":"sources-bundle"' "$tmp/bundle.jsonl"
+"$tmp/sources" store init --data "$imported"
+"$tmp/sources" import "$tmp/bundle.jsonl" --data "$imported"
+"$tmp/sources" facts list --current --data "$imported" |
+	grep -Fq '"id":"fact-acme-eol-1"'
+"$tmp/sources" cache clear --data "$data"
+
 if "$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar >/dev/null 2>&1; then
 	fail "disabled built-in fetched without --enable"
 fi

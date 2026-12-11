@@ -27,6 +27,7 @@ const (
 	KindCacheEntry       = "sources-cache-entry"
 	KindSnapshot         = "sources-snapshot"
 	KindIngestRun        = "sources-ingest-run"
+	KindBundle           = "sources-bundle"
 )
 
 // Kinds returns every owned record kind and its current schema version.
@@ -45,6 +46,7 @@ func Kinds() map[string]int {
 		KindCacheEntry:       schema.RecordVersion,
 		KindSnapshot:         schema.RecordVersion,
 		KindIngestRun:        schema.RecordVersion,
+		KindBundle:           schema.RecordVersion,
 	}
 }
 
@@ -281,6 +283,7 @@ type Observation struct {
 	SchemaVersion   int                       `json:"schema_version,omitzero"`
 	ID              string                    `json:"id"`
 	SourceReleaseID string                    `json:"source_release_id"`
+	SnapshotID      string                    `json:"snapshot_id,omitzero"`
 	SourceEntityID  string                    `json:"source_entity_id"`
 	Predicate       string                    `json:"predicate"`
 	Value           jsontext.Value            `json:"value"`
@@ -314,6 +317,7 @@ type Fact struct {
 	ValidTo         string                    `json:"valid_to,omitzero"`
 	Confidence      string                    `json:"confidence"`
 	SourceReleaseID string                    `json:"source_release_id"`
+	SnapshotID      string                    `json:"snapshot_id,omitzero"`
 	Provenance      Provenance                `json:"provenance"`
 	Status          string                    `json:"status"`
 	Supersedes      string                    `json:"supersedes,omitzero"`
@@ -411,6 +415,7 @@ type Snapshot struct {
 	ID              string                    `json:"id"`
 	SourceReleaseID string                    `json:"source_release_id"`
 	DatasetVersion  string                    `json:"dataset_version"`
+	AsOf            string                    `json:"as_of,omitzero"`
 	GeneratedAt     string                    `json:"generated_at"`
 	FetchedAt       string                    `json:"fetched_at"`
 	PayloadSHA256   string                    `json:"payload_sha256"`
@@ -482,3 +487,20 @@ type IngestRun struct {
 
 func (IngestRun) RecordKind() string       { return KindIngestRun }
 func (IngestRun) RecordSchemaVersion() int { return schema.RecordVersion }
+
+// Bundle is the first record of a versioned JSON Lines export. The counts let
+// an importer prove it received a complete bundle before it writes anything.
+type Bundle struct {
+	Kind          string                    `json:"kind"`
+	SchemaVersion int                       `json:"schema_version,omitzero"`
+	BundleVersion int                       `json:"bundle_version"`
+	ToolVersion   string                    `json:"tool_version"`
+	ExportedAt    string                    `json:"exported_at"`
+	Raw           bool                      `json:"raw,omitzero"`
+	Complete      bool                      `json:"complete"`
+	Counts        map[string]int            `json:"counts"`
+	Extra         map[string]jsontext.Value `json:",embed"`
+}
+
+func (Bundle) RecordKind() string       { return KindBundle }
+func (Bundle) RecordSchemaVersion() int { return schema.RecordVersion }

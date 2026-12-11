@@ -32,8 +32,8 @@ The two built-in packs are embedded from
 
 Trust is assigned locally by the binary; a pack cannot set it. A built-in
 source stays disabled until a run passes `--enable`. The explicit run emits a
-source-release record with `enabled: true`; this is a one-shot permission, not
-an install or a store write. There is no durable source store in 03.3.
+source-release record with `enabled: true`; this is a one-shot permission. The
+run writes no store record unless it also passes `--save`.
 
 The pack fixtures are the offline self-test:
 [schema/pack.schema.json](../schema/pack.schema.json) validates the structure
@@ -131,8 +131,8 @@ pack. The client:
 
 Errors carry a stable rule (`fetch.auth`, `fetch.egress`, `fetch.http`,
 `fetch.limit`, `fetch.parse`, `fetch.record`, `fetch.timeout`, `fetch.input`)
-and never print a secret or the query. The response is read into memory only
-for the run; 03.3 does not store it.
+and never print a secret or the query. The response is read into memory for
+the run; `--save` writes it to the content-addressed raw blob directory.
 
 ## Output and provenance
 
@@ -166,5 +166,6 @@ checks cover both packs' goldens, malformed and partial payloads, missing
 auth, timeout and size limits, rate-limit/`Retry-After`, cross-host and
 private-host rejection, and repeated-run byte equality.
 
-03.3 does not implement the durable fact store, request cache, snapshots,
-matching or assetcheck integration. Those are 03.4-03.6.
+03.4 adds an opt-in `--save` path that writes the fetched records, raw blob,
+ingest run and a live request-cache entry to the local store. See
+[storage.md](storage.md). Matching and assetcheck integration are 03.5-03.6.
