@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -250,5 +251,140 @@ func TestOutputEntityKindAndPredicatePolicy(t *testing.T) {
 	data = strings.Replace(string(readPack(t)), "date_format: YYYY-MM-DD", "date_format: DD/MM/YYYY", 1)
 	if _, problems := Validate([]byte(data)); !hasError(problems) {
 		t.Fatal("unsupported normalization date format passed")
+	}
+}
+
+func TestExtractClaimsPartialAndMissingIdentity(t *testing.T) {
+	p, problems := ValidateFile(filepath.Join("..", "..", "internal", "builtin", "packs", "eol-network.yaml"))
+	if p == nil || hasError(problems) {
+		t.Fatalf("pack: %+v", problems)
+	}
+	decode := func(body string) any {
+		var value any
+		if err := json.Unmarshal([]byte(body), &value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	claims, err := ExtractClaims(p, decode(`{"data":[{"product_id":"ACME-1","product_name":"Acme One","lifecycle_status":"aging"}]}`), DefaultFixtureFetchedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claims) != 1 || claims[0].Predicate != "support_status" || claims[0].Value != "supported" {
+		t.Fatalf("claims = %+v", claims)
+	}
+	if claims[0].AsOf != DefaultFixtureFetchedAt {
+		t.Fatalf("fallback as_of = %q", claims[0].AsOf)
+	}
+	claims, err = ExtractClaims(p, decode(`{"data":[{"product_id":"ACME-2","product_name":"Acme Two","lifecycle_status":"aging","last_date_of_support":""}]}`), DefaultFixtureFetchedAt)
+	if err != nil || len(claims) != 1 {
+		t.Fatalf("empty optional date = %+v, %v", claims, err)
+	}
+	if _, err := ExtractClaims(p, decode(`{"data":[{"product_name":"No ID","lifecycle_status":"aging"}]}`), DefaultFixtureFetchedAt); err == nil {
+		t.Fatal("missing identity did not fail")
+	}
+	claims, err = ExtractClaims(p, decode(`{"data":[]}`), DefaultFixtureFetchedAt)
+	if err != nil || len(claims) != 0 {
+		t.Fatalf("empty data = %+v, %v", claims, err)
+	}
+	if _, err := ExtractClaims(p, decode(`{"data":{}}`), DefaultFixtureFetchedAt); err == nil {
+		t.Fatal("non-array data did not fail")
+	}
+}
+
+func TestNestedExtraction(t *testing.T) {
+	p, problems := ValidateFile(filepath.Join("..", "..", "internal", "builtin", "packs", "endoflife-date.yaml"))
+	if p == nil || hasError(problems) {
+		t.Fatalf("pack: %+v", problems)
+	}
+	var response any
+	body := `{
+	  "schema_version": "1.2.1",
+	  "generated_at": "2026-12-01T00:00:00Z",
+	  "result": [{
+	    "name": "demo", "label": "Demo",
+	    "identifiers": [{"type": "cpe", "id": "cpe:2.3:a:demo:demo"}],
+	    "releases": [
+	      {"name": "1", "label": "1.x", "releaseDate": "2024-01-01", "isEol": false, "eolFrom": null, "isMaintained": false},
+	      {"name": "2", "label": "2.x", "releaseDate": "2024-06-01", "isEol": false, "eolFrom": "2027-01-01", "isMaintained": true}
+	    ]
+	  }]
+	}`
+	if err := json.Unmarshal([]byte(body), &response); err != nil {
+		t.Fatal(err)
+	}
+	claims, err := ExtractClaims(p, response, "2026-12-11T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claims) != 5 {
+		t.Fatalf("claims = %+v", claims)
+	}
+	byKey := map[string]map[string]Claim{}
+	for _, claim := range claims {
+		if byKey[claim.EntityKey] == nil {
+			byKey[claim.EntityKey] = map[string]Claim{}
+		}
+		byKey[claim.EntityKey][claim.Predicate] = claim
+	}
+	if _, ok := byKey["demo/1"]["eol_date"]; ok {
+		t.Fatal("null eolFrom produced an eol_date")
+	}
+	if byKey["demo/1"]["support_status"].Value != "unsupported" {
+		t.Fatalf("demo/1 status = %+v", byKey["demo/1"]["support_status"])
+	}
+	if byKey["demo/2"]["support_status"].Value != "supported" || byKey["demo/2"]["eol_date"].Value != "2027-01-01" {
+		t.Fatalf("demo/2 = %+v", byKey["demo/2"])
+	}
+	claim := byKey["demo/2"]["eol_date"]
+	if claim.AsOf != "2026-12-01T00:00:00Z" || claim.ValidFrom != "2024-06-01" || claim.ValidTo != "2027-01-01" {
+		t.Fatalf("claim = %+v", claim)
+	}
+	if claim.EntityKind != "release" || claim.UpstreamVersion != "1.2.1" {
+		t.Fatalf("kind/version = %q/%q", claim.EntityKind, claim.UpstreamVersion)
+	}
+	if claim.Identifiers["cpe"] != "cpe:2.3:a:demo:demo" || claim.Identifiers["release"] != "2" {
+		t.Fatalf("identifiers = %+v", claim.Identifiers)
+	}
+	missing := map[string]any{"generated_at": "2026-12-01T00:00:00Z", "result": []any{map[string]any{"name": "empty", "label": "Empty", "releases": []any{}}}}
+	if _, err := ExtractClaims(p, missing, "2026-12-11T00:00:00Z"); err == nil {
+		t.Fatal("no releases did not fail")
+	}
+}
+
+func TestNewPackValidationRules(t *testing.T) {
+	eol := filepath.Join("..", "..", "internal", "builtin", "packs", "eol-network.yaml")
+	eolData, err := os.ReadFile(eol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		old  string
+		new  string
+	}{
+		{"nested without child", "    - predicate: eol_date\n      path: /last_date_of_support", "    - predicate: eol_date\n      at: nested\n      path: /last_date_of_support"},
+		{"unmapped enum target", "        aging: supported", "        aging: made_up"},
+		{"zero rate limit", "    requests: 10", "    requests: 0"},
+		{"bad auth header", "    header: Authorization", "    header: \"Bad Header\""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data := strings.Replace(string(eolData), tc.old, tc.new, 1)
+			if data == string(eolData) {
+				t.Fatalf("replacement %q did not apply", tc.old)
+			}
+			if _, problems := Validate([]byte(data)); !hasError(problems) {
+				t.Fatalf("invalid pack passed: %+v", problems)
+			}
+		})
+	}
+	endoflifeData, err := os.ReadFile(filepath.Join("..", "..", "internal", "builtin", "packs", "endoflife-date.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := strings.Replace(string(endoflifeData), "        - value: unknown", "        - path: /isEol\n          equals: false\n          value: unknown", 1)
+	if _, problems := Validate([]byte(data)); !hasError(problems) {
+		t.Fatalf("cases without an unconditional last case passed: %+v", problems)
 	}
 }

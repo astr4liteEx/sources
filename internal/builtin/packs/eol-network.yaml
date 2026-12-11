@@ -1,0 +1,109 @@
+# Built-in eol.network pack. The source is keyless at 10 requests/minute for
+# /api/v1/search; a key raises the account limit to 60. The pack is embedded
+# in the binary, gets built-in trust locally and stays disabled until a fetch
+# is explicitly enabled.
+schema_version: 1
+id: eol-network
+version: 1.0.0
+name: eol.network hardware lifecycle
+description: Hardware end-of-sale and end-of-support dates from eol.network's community compilation of vendor notices.
+maintainer: tools suite
+license: Upstream terms
+terms_url: https://eol.network/aup
+homepage: https://eol.network
+tags:
+  - domain:hardware
+  - predicate:eol
+  - predicate:support
+inputs:
+  - name: product
+    type: product
+    required: true
+    max_length: 200
+outputs:
+  - predicate: eol_date
+    entity_kind: hardware_model
+    granularity: product
+    description: last date of support reported by eol.network
+  - predicate: support_status
+    entity_kind: hardware_model
+    granularity: product
+    description: eol.network lifecycle word mapped to vocabulary version 1
+request:
+  mode: query
+  method: GET
+  url: https://eol.network/api/v1/search?q={product}&per_page=50
+  headers:
+    Accept: application/json
+  auth:
+    type: env
+    name: EOL_NETWORK_API_KEY
+    required: false
+    header: Authorization
+    scheme: Bearer
+  rate_limit:
+    requests: 10
+    window_seconds: 60
+    keyed_requests: 60
+  timeout_ms: 15000
+  max_bytes: 16777216
+extract:
+  record_path: /data
+  entity_key: /product_id
+  name: /product_name
+  identifiers:
+    product_id: /product_id
+  as_of:
+    path: /source/fetched_at
+    format: datetime
+    scope: record
+    fallback: fetched_at
+  fields:
+    - predicate: eol_date
+      path: /last_date_of_support
+      format: date
+      optional: true
+      valid_from: /announcement_date
+      valid_to: /last_date_of_support
+    - predicate: support_status
+      path: /lifecycle_status
+      format: string
+      values:
+        supported: supported
+        announced: announced
+        end_of_sale: end_of_sale
+        end_of_life: end_of_life
+        aging: supported
+        approaching_eol: supported
+        legacy: unknown
+        vintage: unknown
+        discontinued: unknown
+        unverified: unknown
+        unknown: unknown
+      default: unknown
+      valid_from: /announcement_date
+      valid_to: /last_date_of_support
+normalization:
+  trim_space: true
+  date_format: YYYY-MM-DD
+  version_values: raw
+policy:
+  ttl_seconds: 604800
+  negative_ttl_seconds: 300
+  refresh_seconds: 604800
+  store: fact
+  retain_days: 90
+  offline: false
+  on_miss: not-found
+  on_stale: serve-stale-marked
+  failure: keep-old
+  predicates:
+    eol_date:
+      refresh_seconds: 604800
+    support_status:
+      ttl_seconds: 86400
+fixtures:
+  - name: exact-and-similar
+    request: fixtures/eol-network/request.json
+    response: fixtures/eol-network/response.json
+    observations: fixtures/eol-network/observations.jsonl

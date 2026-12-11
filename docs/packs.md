@@ -77,8 +77,8 @@ offline and is not fetched.
 | Metadata | `schema_version`, `id`, `version`, `name`, `description`, `maintainer`, `license`, `terms_url`, optional `homepage`, `tags`. The terms URL is required so a pack has an attribution and permission anchor. |
 | `inputs` | Declared input classes only: `product`, `model`, `cpe`, `purl`, `version`, `edition`, `vendor`, `release`, with `name`, `type`, `required`, optional `max_length` (1-512) and `pattern`. Asset IDs, hostnames, paths and free text are not input classes. |
 | `outputs` | One vocabulary predicate per entry plus an `entity_kind` (`product`, `release`, `series`, `hardware_model`, `vulnerability`, `dataset_row`) and a `granularity` (`family`, `product`, `release`, `version`). A pack cannot invent a predicate or a value shape. |
-| `request` | `mode` (`query` or `dataset`), `method` (GET only in v1), HTTPS `url`, optional static `headers`, optional `auth` reference, `timeout_ms` (100-600000) and `max_bytes` (1 KiB-64 MiB). Query mode needs declared `{input}` placeholders; dataset mode takes none. |
-| `extract` | A bounded JSON Pointer subset: `record_path`, `entity_key`, `name`, one `field` per declared output (`string`, `date`, `number`, `bool` or `version`) and optional identifiers (`cpe`, `purl`, `product_id`, `version`, `release`). No loops, expressions, eval or shell. |
+| `request` | `mode` (`query` or `dataset`), `method` (GET only in v1), HTTPS `url`, optional static `headers`, optional `auth` reference (`required`, `header`, `scheme`), optional `rate_limit` (`requests`, `window_seconds`, `keyed_requests`), `timeout_ms` (100-600000) and `max_bytes` (1 KiB-64 MiB). Query mode needs declared `{input}` placeholders; dataset mode takes none. |
+| `extract` | A bounded JSON Pointer subset: `record_path`, `entity_key`, `name`, one `field` per declared output (`string`, `date`, `number`, `bool` or `version`), optional identifiers (`cpe`, `purl`, `product_id`, `version`, `release`), optional `identifier_lists`, one optional `nested` child array, `as_of` and `upstream_version`. A field can be optional, map source spellings with `values`/`default`, carry `valid_from`/`valid_to`, select `at: record|nested`, or evaluate an ordered `cases` list. No loops beyond one child array, no expressions, eval or shell. |
 | `normalization` | Optional `case_fold`, `trim_space`, `date_format` (`YYYY-MM-DD`) and `version_values` (`raw`). It changes the normalized claim and source key only; the raw observation keeps the source text. |
 | `policy` | Per-source `ttl_seconds`, `negative_ttl_seconds`, `refresh_seconds`, `store` (`fact`, `snapshot`, `cache-only`), `retain_days`, `offline`, `on_miss`, `on_stale` and `failure`, plus a `predicates` map that overrides any of those fields for one declared predicate. |
 | `fixtures` | At least one offline self-test: `name`, `request`, `response`, `observations`, all clean relative paths inside the pack bundle. `sources pack validate` and `sources validate` replay every case from local files; no network is used. |
@@ -87,6 +87,74 @@ Unknown top-level or nested members are rejected. Members beginning `x-` are
 preserved in the canonical form and content hash and otherwise ignored.
 `trust` and `enabled` are rejected with a specific message: a pack cannot
 promote or enable itself.
+
+## Nested records, optional fields and vocabulary mapping
+
+A dataset such as endoflife.date nests releases under each product. One
+`nested` child array is supported; fields with `at: nested` are read from the
+child, and the entity key becomes `parent/child`:
+
+```yaml
+extract:
+  record_path: /result
+  entity_key: /name
+  name: /label
+  identifiers: {product_id: /name}
+  identifier_lists:
+    cpe: {path: /identifiers, type_path: /type, type: cpe, value_path: /id}
+  as_of: {path: /generated_at, format: datetime, scope: root, fallback: fetched_at}
+  upstream_version: {path: /schema_version, scope: root}
+  nested:
+    path: /releases
+    entity_key: /name
+    name: /label
+    identifiers: {release: /name, version: /name}
+  fields:
+    - predicate: release_date
+      at: nested
+      path: /releaseDate
+      format: date
+      optional: true
+      valid_from: /releaseDate
+    - predicate: support_status
+      at: nested
+      cases:
+        - {path: /isEol, equals: true, value: end_of_life}
+        - {path: /isMaintained, equals: true, value: supported}
+        - {path: /isMaintained, equals: false, value: unsupported}
+        - {value: unknown}
+```
+
+`optional: true` skips a missing or null pointer; a missing value on a
+required field, a bad format or an unmapped value fails the fetch. `values`
+maps a source spelling to a vocabulary value and `default` handles an unknown
+spelling. `cases` is the alternative to a single pointer; the last case must
+be unconditional and every produced value must be in the vocabulary for that
+predicate. A field's `valid_from`/`valid_to` pointers become the observation's
+validity; `as_of` is the source assertion time (scope `record` or `root`).
+`upstream_version` and `identifier_lists` are optional provenance/identity
+helpers. These additions are pack schema version 1: they are optional and an
+older pack without them has the same meaning.
+
+## Request limits and auth
+
+`rate_limit` is a per-source token bucket. `keyed_requests` replaces
+`requests` when the declared auth reference resolves. The client always honors
+`Retry-After`; a declared bucket is an additional bound. `auth.required`
+defaults to true, so an explicit `required: false` is how the keyless
+eol.network pack says that a missing `EOL_NETWORK_API_KEY` is allowed.
+`auth.header` and `auth.scheme` describe how the value is sent; the defaults
+are `Authorization` and `Bearer`.
+
+## Built-in packs and fetch
+
+The two built-in packs are
+[`internal/builtin/packs/eol-network.yaml`](../internal/builtin/packs/eol-network.yaml)
+and
+[`internal/builtin/packs/endoflife-date.yaml`](../internal/builtin/packs/endoflife-date.yaml).
+They are embedded in the binary, get built-in trust locally and stay disabled
+until `sources fetch --enable`. See [fetching.md](fetching.md) for the
+endpoints, field mappings, egress bounds, auth and provenance.
 
 ## Canonical form and hashes
 
@@ -153,6 +221,6 @@ mistyped claim fails validation. The valid examples are in
 
 The check is `sources pack validate <file>...` or
 `sources validate <file>...`; `sources pack describe <file>` emits the
-validated `sources-source-definition` record with both hashes. 03.2 does not
-fetch, cache, store, match or import a pack, and it does not add built-in
-sources.
+validated `sources-source-definition` record with both hashes. 03.2 defines
+the pack and record schema; 03.3 adds the two built-in packs, bounded fetch
+and fixture replay. A store, cache, matching and import are later steps.

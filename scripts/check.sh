@@ -16,7 +16,18 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	internal/records/records.go internal/records/validate.go internal/records/stream.go \
 	internal/pack/pack.go internal/pack/validate.go internal/pack/replay.go \
 	internal/jsonx/jsonx.go internal/validate/validate.go \
-	internal/version/version.go docs/packs.md docs/records.md \
+	internal/egress/egress.go internal/ratelimit/ratelimit.go \
+	internal/fetch/fetch.go internal/source/source.go internal/builtin/builtin.go \
+	internal/app/fetch.go \
+	internal/builtin/packs/eol-network.yaml internal/builtin/packs/endoflife-date.yaml \
+	internal/builtin/packs/fixtures/eol-network/request.json \
+	internal/builtin/packs/fixtures/eol-network/response.json \
+	internal/builtin/packs/fixtures/eol-network/observations.jsonl \
+	internal/builtin/packs/fixtures/endoflife-date/request.json \
+	internal/builtin/packs/fixtures/endoflife-date/response.json \
+	internal/builtin/packs/fixtures/endoflife-date/observations.jsonl \
+	internal/version/version.go docs/packs.md docs/records.md docs/fetching.md \
+	testdata/golden/fetch-eol-network.jsonl testdata/golden/fetch-endoflife-date.jsonl \
 	schema/pack.schema.json schema/vocabulary.json \
 	schema/sources-source-definition.schema.json schema/sources-source-release.schema.json \
 	schema/sources-source-entity.schema.json schema/sources-subject.schema.json \
@@ -95,12 +106,20 @@ CGO_ENABLED=0 go build -trimpath -o "$tmp/sources" ./cmd/sources
 echo "== smoke"
 "$tmp/sources" version | grep -Fq '"kind":"version"'
 "$tmp/sources" --describe | grep -Fq '"summary"'
-"$tmp/sources" --help >/dev/null
+"$tmp/sources" --help | grep -Fq 'fetch'
 "$tmp/sources" help >/dev/null
 "$tmp/sources" pack validate testdata/packs/valid/acme-lifecycle.yaml
 "$tmp/sources" pack describe testdata/packs/valid/acme-lifecycle.yaml | grep -Fq '"kind":"sources-source-definition"'
 "$tmp/sources" validate testdata/packs/valid/acme-lifecycle.yaml
 "$tmp/sources" validate testdata/records/valid/all.jsonl
+"$tmp/sources" fetch --describe | grep -Fq '"name":"fetch"'
+"$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar --enable |
+	grep -Fq '"kind":"sources-observation"'
+"$tmp/sources" fetch --builtin endoflife-date --fixture full-dataset --enable |
+	grep -Fq '"predicate":"support_status"'
+if "$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar >/dev/null 2>&1; then
+	fail "disabled built-in fetched without --enable"
+fi
 if "$tmp/sources" pack validate testdata/packs/invalid/trust-self-promotion.yaml >/dev/null 2>&1; then
 	fail "invalid pack passed validation"
 fi

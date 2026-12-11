@@ -6,15 +6,19 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.2. It defines the versioned source-pack authoring schema with
+This is step 03.3. It defines the versioned source-pack authoring schema with
 canonical content/policy hashes and offline fixture replay, the source-platform
-records (including cache and ingest run), the fact vocabulary and
-`sources pack validate`/`describe`. Fetching, storage, caching, matching,
-built-in sources and assetcheck integration arrive in later plan 03 steps. The default check uses no network and there is no
-knowledgebase dependency.
+records (including cache and ingest run), the fact vocabulary, the two built-in
+packs (`eol-network` and `endoflife-date`) and a bounded `sources fetch`
+surface. Fetching is one explicit request or one deterministic fixture replay;
+storage, caching, matching and assetcheck integration arrive in later plan 03
+steps. The default check uses no network and there is no knowledgebase
+dependency.
 
 - Pack format, canonical hashes and fixture replay:
   [docs/packs.md](docs/packs.md)
+- Fetching, built-in sources, egress bounds, auth and provenance:
+  [docs/fetching.md](docs/fetching.md)
 - Records, vocabulary and append-only rules:
   [docs/records.md](docs/records.md)
 - Machine schemas: [schema/](schema/) with
@@ -54,6 +58,9 @@ sources --describe  # one JSON description of the tool
 sources pack validate <file>...  # validate a pack and replay its fixtures
 sources pack describe <file>     # emit the validated source_definition record
 sources validate <file>...       # check packs and records offline
+sources fetch --builtin eol-network --fixture exact-and-similar --enable
+sources fetch --builtin endoflife-date --fixture full-dataset --enable
+sources fetch --pack <file> --input name=value (--fixture <name>|--live)
 sources help        # usage and the current command surface
 sources --help      # usage on stdout
 ```
@@ -82,9 +89,10 @@ scripts/check.sh
 
 The check requires Go 1.27 or newer. It verifies required files, runs `gofmt`,
 `go vet`, `go test`, a static build of `sources`, `--describe`/`help`/`version`
-smoke tests, valid/invalid `validate` smoke tests and ShellCheck on the check
-script when ShellCheck is installed. When the host Go is older, run it through
-the repository container runner.
+smoke tests, valid/invalid `validate` smoke tests, deterministic built-in
+fixture fetches and ShellCheck on the check script when ShellCheck is
+installed. No test or smoke command contacts a real source. When the host Go is
+older, run it through the repository container runner.
 
 ```sh
 go build ./cmd/sources
@@ -101,9 +109,14 @@ internal/records/     record types, validation and append-only stream checks
 internal/pack/        YAML pack parsing and validation
 internal/validate/    file detection and the validate result
 internal/version/     the build version
+internal/egress/      bounded HTTPS egress and auth references
+internal/ratelimit/   per-source token bucket and Retry-After pause
+internal/fetch/       fetch/replay pipeline and record assembly
+internal/builtin/     embedded built-in packs (eol.network, endoflife.date)
+internal/source/      pack-to-source-release and deterministic ids
 schema/               published JSON Schemas and the vocabulary
-docs/                 pack and record documentation
-testdata/             invented packs and records for tests and examples
+docs/                 pack, record and fetch documentation
+testdata/             invented packs, golden fetch output and records
 scripts/check.sh      the gate and CI
 ```
 

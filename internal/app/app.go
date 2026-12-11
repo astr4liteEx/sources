@@ -22,14 +22,15 @@ func NewTool() *cli.Tool {
 		Name:    "sources",
 		Summary: "Fetch inventory source facts and match them to assets",
 		Long: "sources is the inventory-facing source/fact platform for the tools suite.\n\n" +
-			"This 03.2 step defines the source-pack schema and the source-platform\n" +
-			"records, vocabulary and validation. Fetching, storage, matching and the\n" +
-			"assetcheck integration arrive in later plan 03 steps. The default check\n" +
-			"uses no network.",
+			"This 03.3 step defines the source-pack schema, the source-platform\n" +
+			"records and vocabulary, the two built-in packs and the bounded fetch\n" +
+			"surface. Storage, matching and the assetcheck integration arrive in\n" +
+			"later plan 03 steps. The default check uses no network.",
 		Version: version.Version,
 		Commands: []*cobra.Command{
 			validateCommand(),
 			packCommand(),
+			fetchCommand(),
 		},
 		Globals: func(cmd *cobra.Command) {
 			// cli handles --describe before cobra; the flag makes it visible

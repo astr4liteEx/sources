@@ -1,0 +1,66 @@
+{
+  "data": [
+    {
+      "vendor_slug": "cisco",
+      "vendor_name": "Cisco",
+      "product_id": "WS-C2960X-48FPD-L",
+      "product_name": "Catalyst 2960-X 48 GigE PoE 740W, 2 x 10G SFP+, LAN Base",
+      "product_type": "chassis",
+      "series_slug": "catalyst-2960-x-series",
+      "applicable_series": ["Catalyst 2960-X series"],
+      "lifecycle_status": "end_of_sale",
+      "announcement_date": "2020-10-31",
+      "end_of_sale_date": "2022-10-31",
+      "end_of_sw_maintenance_date": "2023-10-31",
+      "end_of_vuln_security_support_date": "2027-10-31",
+      "last_date_of_support": "2027-10-31",
+      "replacement_product": "C9200L-48P-4X",
+      "notes": "Invented fixture row; the values are illustrative.",
+      "source": {
+        "document_id": "EOL13603",
+        "title": "End-of-Sale and End-of-Life Announcement for the Cisco Catalyst 2960X Product Family",
+        "fetched_at": "2026-11-07T20:12:53Z"
+      }
+    },
+    {
+      "vendor_slug": "ubiquiti",
+      "vendor_name": "Ubiquiti",
+      "product_id": "UAP-AC-IW-PRO",
+      "product_name": "UniFi AC In-Wall Pro",
+      "product_type": "access point",
+      "series_slug": "unifi-ac",
+      "applicable_series": ["UniFi AC"],
+      "lifecycle_status": "aging",
+      "announcement_date": "2025-01-15",
+      "end_of_sale_date": null,
+      "end_of_sw_maintenance_date": null,
+      "end_of_vuln_security_support_date": null,
+      "last_date_of_support": null,
+      "replacement_product": null,
+      "notes": "Fixture row with no published support end date.",
+      "source": {
+        "document_id": "EOL-UBI-1",
+        "title": "UniFi AC series notice",
+        "fetched_at": "2026-11-06T09:00:00Z"
+      }
+    },
+    {
+      "vendor_slug": "acme",
+      "vendor_name": "Acme",
+      "product_id": "ACME-LEGACY-1",
+      "product_name": "Acme Legacy Chassis",
+      "product_type": "chassis",
+      "series_slug": "legacy",
+      "applicable_series": [],
+      "lifecycle_status": "legacy",
+      "announcement_date": "2019-04-01",
+      "last_date_of_support": null,
+      "source": {
+        "document_id": "EOL-ACME-1",
+        "title": "Acme legacy notice",
+        "fetched_at": "2026-11-05T12:00:00Z"
+      }
+    }
+  ],
+  "meta": {"total": 3}
+}

@@ -27,8 +27,17 @@ The source-pack schema and the fact vocabulary have their own versions:
 `internal/schema.PackVersion` and `internal/schema.VocabularyVersion`. They are
 published as [`schema/pack.schema.json`](schema/pack.schema.json) and
 [`schema/vocabulary.json`](schema/vocabulary.json). Adding a predicate or
-changing a pack meaning needs a new version and a compatibility note; do not
-change a published version in place.
+changing an existing pack meaning needs a new version and a compatibility
+note; do not change a published version in place.
+
+Step 03.3 adds optional extraction and transport members to pack schema
+version 1: `rate_limit`, auth `required`/`header`/`scheme`, `nested`,
+`identifier_lists`, `as_of`, `upstream_version`, and field
+`optional`/`values`/`default`/`at`/`valid_from`/`valid_to`/`cases`. They are
+optional, do not change the meaning of an existing pack, and a pack that uses
+them gets a new content hash. A validator that does not know them refuses the
+pack rather than guessing; this is the ordinary unknown-member rule, not a
+silent schema change.
 
 A pack's canonical form is deterministic JSON of the complete parsed document,
 including `x-*` members. Its content hash is `sha256:` plus the digest of those

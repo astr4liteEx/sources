@@ -46,6 +46,25 @@ rejects other unknown members so a typo does not become silent data.
   observation confidence is `high`, `medium`, `low` or `none`. Neither
   overwrites the other.
 
+## Fetch output
+
+`sources fetch` writes a self-contained stream in this order: one
+`source_release`, one `raw_observation`, the distinct `source_entity` records,
+then `observation` records. The raw record carries the request URL, method,
+status, declared params, `fetched_at`, content type, byte count and the
+SHA-256 of the raw payload. Each observation names that raw record and its
+source entity, uses the predicate's fixed unit, and carries `as_of`,
+`valid_from`/`valid_to` where the source states them and the source release's
+trust. An observation's `as_of` is the source's assertion time (or the fetch
+time when the source states none); it is never after `provenance.fetched_at`.
+
+One raw payload can produce many observations. The `source_entity` records
+keep the source's own identity (for hardware a model/product id; for a
+software dataset a product and release cycle). A built-in source's release is
+`origin: built-in` and `trust: built-in`, assigned locally; the pack cannot
+set either. The release is disabled by default and a fetch needs an explicit
+`--enable`. There is no store write in 03.3.
+
 ## Fact vocabulary, version 1
 
 | Predicate | Value | Unit | Granularity | Notes |
