@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-match.schema.json",
+  "title": "sources-match record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-match"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "subject_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "subject_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_entity_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "tier": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "method": {
+      "enum": [
+        "manual",
+        "exact_identifier",
+        "exact_identity",
+        "alias",
+        "family",
+        "fuzzy",
+        "none"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "none"
+      ]
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "confirmed",
+        "rejected",
+        "ambiguous",
+        "stale"
+      ]
+    },
+    "granularity": {
+      "enum": [
+        "family",
+        "product",
+        "release",
+        "version"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "evidence": {
+      "$ref": "#/$defs/evidence"
+    },
+    "override": {
+      "$ref": "#/$defs/override"
+    },
+    "re_evaluation_key": {
+      "type": "string"
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "subject_id",
+    "subject_revision",
+    "source_entity_id",
+    "tier",
+    "method",
+    "confidence",
+    "status",
+    "granularity",
+    "reasons"
+  ],
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "cpe": {
+          "type": "string"
+        },
+        "purl": {
+          "type": "string"
+        },
+        "product_id": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "override": {
+      "type": "object",
+      "properties": {
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "actor",
+        "at"
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-conflict.schema.json",
+  "title": "sources-conflict record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-conflict"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "subject_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "predicate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fact_ids": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+      },
+      "uniqueItems": true
+    },
+    "as_of": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      ]
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "status": {
+      "enum": [
+        "open",
+        "resolved",
+        "ignored"
+      ]
+    },
+    "resolution": {
+      "$ref": "#/$defs/resolution"
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "subject_id",
+    "predicate",
+    "fact_ids",
+    "as_of",
+    "severity",
+    "status"
+  ],
+  "$defs": {
+    "resolution": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source_preference",
+            "manual",
+            "suppress"
+          ]
+        },
+        "chosen_fact_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "kind",
+        "actor",
+        "at"
+      ]
+    }
+  }
+}

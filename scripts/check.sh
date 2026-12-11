@@ -1,7 +1,67 @@
 #!/bin/sh
-# check.sh is CI: format, vet, test, build and the command smoke test.
+# check.sh is CI: required files, docs links, format, vet, tests, build and
+# command smoke tests. It uses no network.
 set -eu
 cd "$(dirname "$0")/.." || exit 1
+
+fail() {
+	printf 'FAIL: %s\n' "$*" >&2
+	exit 1
+}
+
+echo "== required files"
+for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
+	cmd/sources/main.go internal/app/app.go internal/app/validate.go \
+	internal/schema/schema.go internal/schema/check.go \
+	internal/records/records.go internal/records/validate.go internal/records/stream.go \
+	internal/pack/pack.go internal/pack/validate.go internal/validate/validate.go \
+	internal/version/version.go docs/packs.md docs/records.md \
+	schema/pack.schema.json schema/vocabulary.json \
+	schema/sources-source-definition.schema.json schema/sources-source-release.schema.json \
+	schema/sources-source-entity.schema.json schema/sources-subject.schema.json \
+	schema/sources-subject-alias.schema.json schema/sources-raw-observation.schema.json \
+	schema/sources-observation.schema.json schema/sources-fact.schema.json \
+	schema/sources-match.schema.json schema/sources-conflict.schema.json \
+	schema/sources-snapshot.schema.json \
+	testdata/packs/valid/acme-lifecycle.yaml testdata/records/valid/all.jsonl \
+	scripts/check.sh; do
+	[ -s "$file" ] || fail "missing or empty $file"
+done
+
+echo "== documentation links"
+PYTHONDONTWRITEBYTECODE=1 python3 -I - <<'PY'
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(".")
+skip = {".git", "bin", "dist", ".tmp"}
+pages = sorted(
+    path for path in root.rglob("*.md")
+    if not skip.intersection(path.parts)
+)
+linked = set()
+problems = []
+for path in pages:
+    for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+        target = target.split("#", 1)[0].strip()
+        if not target or "://" in target or target.startswith(("mailto:", "#")):
+            continue
+        if target.startswith("<") and target.endswith(">"):
+            target = target[1:-1]
+        resolved = (path.parent / target).resolve()
+        if not resolved.exists():
+            problems.append(f"{path}: missing link target {target}")
+        linked.add(resolved)
+for path in pages:
+    if path.name in ("README.md", "AGENTS.md"):
+        continue
+    if path.resolve() not in linked:
+        problems.append(f"{path}: not linked from README.md or AGENTS.md")
+if problems:
+    print("\n".join(problems), file=sys.stderr)
+    sys.exit(1)
+PY
 
 echo "== format"
 unformatted=$(gofmt -l .)
@@ -26,6 +86,11 @@ echo "== smoke"
 "$tmp/sources" --describe | grep -Fq '"summary"'
 "$tmp/sources" --help >/dev/null
 "$tmp/sources" help >/dev/null
+"$tmp/sources" validate testdata/packs/valid/acme-lifecycle.yaml
+"$tmp/sources" validate testdata/records/valid/all.jsonl
+if "$tmp/sources" validate testdata/packs/invalid/trust-self-promotion.yaml >/dev/null 2>&1; then
+	fail "invalid pack passed validation"
+fi
 
 if command -v shellcheck >/dev/null 2>&1; then
 	echo "== shellcheck"

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-subject-alias.schema.json",
+  "title": "sources-subject-alias record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-subject-alias"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "subject_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "alias": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alias_kind": {
+      "enum": [
+        "scanner",
+        "old_name",
+        "vendor",
+        "cpe",
+        "purl",
+        "manual"
+      ]
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "none"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "active",
+        "withdrawn"
+      ]
+    },
+    "withdrawn_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "subject_id",
+    "alias",
+    "alias_kind",
+    "provenance",
+    "confidence",
+    "created_at",
+    "actor",
+    "status"
+  ]
+}

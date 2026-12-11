@@ -1,0 +1,43 @@
+schema_version: 1
+id: acme-dataset
+version: 1.0.0
+name: Acme dataset
+description: Invented invalid fixture.
+maintainer: Acme documentation team
+license: CC-BY-4.0
+terms_url: https://docs.example.test/acme/terms
+inputs:
+  - name: product
+    type: product
+outputs:
+  - predicate: release_date
+    granularity: release
+request:
+  mode: dataset
+  method: GET
+  url: https://docs.example.test/acme/dataset.json
+  timeout_ms: 30000
+  max_bytes: 8388608
+extract:
+  record_path: /releases
+  entity_key: /version
+  name: /version
+  fields:
+    - predicate: release_date
+      path: /date
+      format: date
+policy:
+  ttl_seconds: 3600
+  negative_ttl_seconds: 0
+  refresh_seconds: 86400
+  store: snapshot
+  retain_days: 30
+  offline: false
+  on_miss: unavailable
+  on_stale: serve-stale-marked
+  failure: keep-old
+fixtures:
+  - name: releases
+    request: request.json
+    response: response.json
+    observations: observations.jsonl

@@ -6,10 +6,17 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is the 03.1 scaffold. It contains the binary, the version package and the
-check only. Source packs, records, fetching, storage, caching, matching and
-assetcheck integration arrive in later plan 03 steps; no source command works
-yet. The scaffold uses no network and has no knowledgebase dependency.
+This is step 03.2. It defines the versioned source-pack authoring schema, the
+source-platform records, the fact vocabulary and `sources validate`. Fetching,
+storage, caching, matching, built-in sources and assetcheck integration arrive
+in later plan 03 steps. The default check uses no network and there is no
+knowledgebase dependency.
+
+- Pack format: [docs/packs.md](docs/packs.md)
+- Records, vocabulary and append-only rules: [docs/records.md](docs/records.md)
+- Machine schemas: [schema/](schema/) with
+  [pack.schema.json](schema/pack.schema.json) and
+  [vocabulary.json](schema/vocabulary.json)
 
 ## Boundaries
 
@@ -41,6 +48,7 @@ yet. The scaffold uses no network and has no knowledgebase dependency.
 sources version     # one version record
 sources --version   # the same record
 sources --describe  # one JSON description of the tool
+sources validate <file>...  # check packs and records offline
 sources help        # usage and the current command surface
 sources --help      # usage on stdout
 ```
@@ -48,14 +56,18 @@ sources --help      # usage on stdout
 `sources version` prints one record:
 
 ```json
-{"kind":"version","schema_version":1,"version":"dev","schema_versions":{"command":1,"problem":1,"version":1}}
+{"kind":"version","schema_version":1,"version":"dev","schema_versions":{"command":1,"problem":1,"sources-fact":1,"sources-match":1,"version":1}}
 ```
+
+The real `schema_versions` map names every record kind this repository owns and
+advertises at version 1.
 
 `sources --describe` prints one object with `summary`, `usage` and `version`,
 then exits 0 without reading input or touching the network. A bare `sources`
 prints usage to stderr and exits 2. The command exit codes are 0 for success, 1
 for data or input problems, 2 for usage errors and 3 when it cannot do the
-work; the scaffold currently uses 0, 2 and 3.
+work. `sources validate` prints chainkit `problem` records on stdout and lines
+on stderr; warnings alone exit 0.
 
 ## Development
 
@@ -63,10 +75,11 @@ work; the scaffold currently uses 0, 2 and 3.
 scripts/check.sh
 ```
 
-The check requires Go 1.27 or newer. It runs `gofmt`, `go vet`, `go test`, a
-static build of `sources`, `--describe`/`help`/`version` smoke tests and
-ShellCheck on the check script when ShellCheck is installed. When the host Go
-is older, run it through the repository container runner.
+The check requires Go 1.27 or newer. It verifies required files, runs `gofmt`,
+`go vet`, `go test`, a static build of `sources`, `--describe`/`help`/`version`
+smoke tests, valid/invalid `validate` smoke tests and ShellCheck on the check
+script when ShellCheck is installed. When the host Go is older, run it through
+the repository container runner.
 
 ```sh
 go build ./cmd/sources
@@ -77,7 +90,14 @@ go build ./cmd/sources
 ```text
 cmd/sources/          the binary
 internal/app/         command tree and the in-process entry point
+internal/schema/      versions, fact vocabulary and shared checks
+internal/records/     record types, validation and append-only stream checks
+internal/pack/        YAML pack parsing and validation
+internal/validate/    file detection and the validate result
 internal/version/     the build version
+schema/               published JSON Schemas and the vocabulary
+docs/                 pack and record documentation
+testdata/             invented packs and records for tests and examples
 scripts/check.sh      the gate and CI
 ```
 
