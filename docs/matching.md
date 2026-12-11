@@ -34,7 +34,7 @@ its subject.
 | Tier | Method | Confidence | When it is proposed |
 | --- | --- | --- | --- |
 | 0 | `manual` | high | A person confirmed or overrode the candidate. Actor and time are required. |
-| 1 | `exact_identifier` | high | Same CPE, PURL or product id after canonical CPE 2.2/2.3 and PURL comparison. |
+| 1 | `exact_identifier` | high | Same CPE, PURL or product id after canonical CPE 2.2/2.3 and PURL comparison. The CPE key is chainkit/cpe's one rule, `part:vendor:product`, ignoring version and qualifiers; a wildcard, an address or a malformed name has no key. |
 | 2 | `exact_identity` | high/medium | Normalized vendor plus product/model identity, with a compatible version or release cycle. |
 | 3 | `alias` | alias confidence | An active subject alias names the source entity. |
 | 4 | `family` | low | A series/family entity contains the subject model; family-granularity facts only. |

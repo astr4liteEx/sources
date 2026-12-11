@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/astr4liteEx/chainkit/cpe"
 )
 
 var (
@@ -53,17 +55,12 @@ func ValidContentHash(s string) bool { return contentHashExpr.MatchString(s) }
 // ValidCVE reports a CVE identifier.
 func ValidCVE(s string) bool { return cvePattern.MatchString(s) }
 
-// ValidCPE accepts the 2.2 and 2.3 forms used by inventory tools.
+// ValidCPE accepts a 2.2, 2.3 or x-cpe name that identifies one product. The
+// shared chainkit/cpe key rule rejects a wildcard part, vendor or product and
+// an address, which are not product identities.
 func ValidCPE(s string) bool {
-	if strings.HasPrefix(s, "cpe:/") {
-		return strings.Count(s, ":") >= 3 && !strings.ContainsAny(s, " \t\r\n")
-	}
-	if strings.HasPrefix(s, "cpe:2.3:") {
-		// The API feeds often use the short formatted string with only
-		// part, vendor and product; a full 13-component string also passes.
-		return strings.Count(s, ":") >= 4 && !strings.ContainsAny(s, " \t\r\n")
-	}
-	return false
+	_, ok := cpe.ProductKey(s)
+	return ok
 }
 
 // ValidPURL accepts a package URL with a type and name.
