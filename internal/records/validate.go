@@ -306,6 +306,8 @@ func Decode(rec chainrecord.Rec) (any, []Problem) {
 		v = &IngestRun{}
 	case KindBundle:
 		v = &Bundle{}
+	case KindAnswer:
+		v = &Answer{}
 	default:
 		return nil, []Problem{{Line: rec.Line, Field: "kind", Rule: RuleUnknownKind, Level: LevelError, Message: fmt.Sprintf("%q is not a sources record kind", rec.Kind)}}
 	}
@@ -867,6 +869,56 @@ func Validate(v any) []Problem {
 			c.field = "hit_count"
 			c.add(RuleInvalidValue, "must not be negative")
 		}
+	case *Answer:
+		c.extras(r.Extra)
+		c.id("id", r.ID)
+		c.oneOf("status", r.Status, schema.AnswerStatuses)
+		if r.SubjectID != "" {
+			c.field = "subject_id"
+			if strings.ContainsAny(r.SubjectID, "\r\n\x00") || len(r.SubjectID) > 512 {
+				c.add(RuleInvalidValue, "must be one line up to 512 bytes")
+			}
+		}
+		if r.SubjectRevision != "" {
+			c.field = "subject_revision"
+			if strings.ContainsAny(r.SubjectRevision, "\r\n\x00") || len(r.SubjectRevision) > 512 {
+				c.add(RuleInvalidValue, "must be one line up to 512 bytes")
+			}
+		}
+		c.time("checked_at", r.CheckedAt, true)
+		for i := range r.Facts {
+			c.field = fmt.Sprintf("facts[%d].kind", i)
+			if r.Facts[i].Kind != KindFact && r.Facts[i].Kind != "" {
+				c.add(RuleInvalidValue, "must be %q", KindFact)
+			}
+			if r.Facts[i].ID == "" {
+				c.add(RuleMissingField, "is required")
+			}
+		}
+		for i := range r.Matches {
+			c.field = fmt.Sprintf("matches[%d].kind", i)
+			if r.Matches[i].Kind != KindMatch && r.Matches[i].Kind != "" {
+				c.add(RuleInvalidValue, "must be %q", KindMatch)
+			}
+			if r.Matches[i].ID == "" {
+				c.add(RuleMissingField, "is required")
+			}
+		}
+		for i, candidate := range r.Candidates {
+			c.extras(candidate.Extra)
+			c.field = fmt.Sprintf("candidates[%d].entity_id", i)
+			c.id("entity_id", candidate.EntityID)
+			if candidate.Confidence != "" {
+				c.oneOf(fmt.Sprintf("candidates[%d].confidence", i), candidate.Confidence, schema.ConfidenceLevels)
+			}
+			if candidate.Reasons != nil {
+				for _, reason := range candidate.Reasons {
+					if !schema.Contains(schema.MatchReasons, reason) {
+						c.add(RuleInvalidValue, "%q is not a match reason", reason)
+					}
+				}
+			}
+		}
 	case *Bundle:
 		c.extras(r.Extra)
 		c.field = "bundle_version"
@@ -885,7 +937,7 @@ func Validate(v any) []Problem {
 			c.add(RuleMissingField, "is required")
 		}
 		for kind, count := range r.Counts {
-			if _, ok := Kinds()[kind]; !ok || kind == KindBundle {
+			if _, ok := Kinds()[kind]; !ok || kind == KindBundle || kind == KindAnswer {
 				c.field = "counts"
 				c.add(RuleUnknownKind, "%q is not an exportable record kind", kind)
 			}

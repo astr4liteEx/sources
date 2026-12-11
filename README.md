@@ -6,14 +6,14 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.5. It defines the source-pack schema and offline fixture
+This is step 03.6. It defines the source-pack schema and offline fixture
 replay, the source-platform records and fact vocabulary, the two built-in
 packs, a bounded `sources fetch` surface, a local durable store with
 append-only fact history, short-TTL cache, immutable snapshots and
-export/import, and canonical subjects, aliases, tiered matching with
-confidence and reasons, review queues and manual overrides. Assetcheck
-integration arrives in a later plan 03 step. The default check uses no
-network and there is no knowledgebase dependency.
+export/import, canonical subjects, aliases, tiered matching with confidence
+and reasons, review queues and manual overrides, and a local `sources query`
+answer contract for assetcheck. The default check uses no network and there
+is no knowledgebase dependency.
 
 - Pack format, canonical hashes and fixture replay:
   [docs/packs.md](docs/packs.md)
@@ -25,6 +25,8 @@ network and there is no knowledgebase dependency.
   [docs/storage.md](docs/storage.md)
 - Subjects, aliases, tiers, review queues and manual decisions:
   [docs/matching.md](docs/matching.md)
+- The assetcheck query contract:
+  [docs/query.md](docs/query.md)
 - Machine schemas: [schema/](schema/) with
   [pack.schema.json](schema/pack.schema.json) and
   [vocabulary.json](schema/vocabulary.json)
@@ -82,6 +84,7 @@ sources match list|ambiguous|unmatched|conflicts|show|conflict
 sources match confirm|reject <match-id> --actor <name> [--note <text>]
 sources match override <match-id> --entity <id> --actor <name>
 sources match re-evaluate [--subject <id>] [--source-release <id>]
+sources query [--offline] [--as-of <time>]  # answer subject queries on stdin
 sources store backup --out <file> [--blobs]
 sources help        # usage and the current command surface
 sources --help      # usage on stdout

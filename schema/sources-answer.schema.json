@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-answer.schema.json",
+  "title": "sources answer",
+  "description": "One answer to an assetcheck-style subject query. A matched or stale answer carries the current facts; an ambiguous answer carries the tied candidates; the other statuses say why no fact is available. The answer is output-only and never stored.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "sources-answer"},
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+    "status": {
+      "enum": ["matched", "ambiguous", "unmatched", "not-covered", "stale", "unavailable", "offline", "error"]
+    },
+    "subject_id": {"type": "string", "minLength": 1},
+    "subject_revision": {"type": "string", "minLength": 1},
+    "checked_at": {"type": "string", "format": "date-time"},
+    "reason": {"type": "string", "minLength": 1},
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {"const": "sources-fact"},
+          "schema_version": {"const": 1},
+          "id": {"type": "string", "minLength": 1}
+        },
+        "required": ["kind", "id"],
+        "additionalProperties": true
+      }
+    },
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {"const": "sources-match"},
+          "schema_version": {"const": 1},
+          "id": {"type": "string", "minLength": 1}
+        },
+        "required": ["kind", "id"],
+        "additionalProperties": true
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entity_id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "version": {"type": "string", "minLength": 1},
+          "release": {"type": "string", "minLength": 1},
+          "cpe": {"type": "string", "minLength": 1},
+          "product_id": {"type": "string", "minLength": 1},
+          "match_id": {"type": "string", "minLength": 1},
+          "tier": {"type": "integer", "minimum": 0, "maximum": 6},
+          "confidence": {"enum": ["high", "medium", "low", "none"]},
+          "reasons": {"type": "array", "items": {"type": "string", "minLength": 1}}
+        },
+        "required": ["entity_id"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["kind", "schema_version", "id", "status", "checked_at"],
+  "additionalProperties": true
+}
