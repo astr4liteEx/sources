@@ -55,7 +55,8 @@ default check uses no network and there is no knowledgebase dependency.
   authoring and JSON/JSONL for records, validated before use. Trust is assigned
   locally; a pack cannot promote itself. Arbitrary code is allowed only as an
   explicitly trusted extension.
-- **No remote, push, tag or release.** The repository is checkout-only. See
+- **No remote, push, tag or publication.** Local archives and installs are
+  built by `scripts/release.sh` and `scripts/install.sh`. See
   [VERSIONING.md](VERSIONING.md).
 
 ## Commands

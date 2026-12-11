@@ -47,5 +47,5 @@ step that names it.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.
 - Add a test with every behaviour change. Keep `internal/version` the only
   version source.
-- Do not add a remote, push, tag or release. The repository is checkout-only;
-  see [`VERSIONING.md`](VERSIONING.md).
+- Do not add a remote, push, publish or tag. Local snapshot archives are built
+  by `scripts/release.sh`; see [`VERSIONING.md`](VERSIONING.md).

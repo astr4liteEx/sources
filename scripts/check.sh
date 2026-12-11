@@ -52,7 +52,8 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	testdata/packs/valid/response.json testdata/packs/valid/observations.jsonl \
 	testdata/records/valid/all.jsonl \
 	testdata/records/matching/release.jsonl testdata/records/matching/subjects.jsonl \
-	scripts/check.sh; do
+	scripts/check.sh scripts/release.sh scripts/install.sh \
+	scripts/test-packaging.sh .chainkit/package.sh; do
 	[ -s "$file" ] || fail "missing or empty $file"
 done
 
@@ -193,9 +194,13 @@ if "$tmp/sources" pack validate testdata/packs/invalid/secret-fixture.yaml >/dev
 	fail "secret fixture pack passed validation"
 fi
 
+echo "== packaging"
+scripts/test-packaging.sh
+
 if command -v shellcheck >/dev/null 2>&1; then
 	echo "== shellcheck"
-	shellcheck scripts/check.sh
+	shellcheck scripts/check.sh scripts/release.sh scripts/install.sh \
+		scripts/test-packaging.sh
 else
 	echo "== shellcheck (not installed, skipped)"
 fi

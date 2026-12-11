@@ -1,11 +1,14 @@
 # Versioning
 
-The repository is **checkout-only** for now: build from a checkout. There is no
-remote, tag, release archive, `go install` promise or publication claim, and
-nothing is published.
+The repository has no remote and nothing is pushed, tagged or published.
+`scripts/release.sh --snapshot` builds local Linux amd64 and arm64 archives
+with `SHA256SUMS`; a non-snapshot run requires HEAD to be on a `v*` tag, and
+the archive name omits the leading `v`. Archives contain `bin/sources`,
+`install.sh`, `.chainkit/package.sh`, the README, LICENSE, AGENTS.md,
+VERSIONING.md, `schema/`, `docs/` and a `VERSION` file.
 
-`internal/version.Version` is `dev` in a checkout. A future release build can
-stamp it at link time:
+`internal/version.Version` is `dev` in a checkout. Release builds stamp it at
+link time:
 
 ```sh
 version=0.1.0
@@ -14,8 +17,8 @@ go build -trimpath \
   -o bin/sources ./cmd/sources
 ```
 
-A release script, tag, archive and `SHA256SUMS` need their own approved step;
-this scaffold makes no such claim.
+`scripts/install.sh` builds from a checkout; an archive's `install.sh` copies
+the stamped binary. Both accept `--bin-dir`.
 
 Record-schema versions are separate from the tool version. `sources version`
 advertises the shared `version`, `command` and `problem` kinds plus every
