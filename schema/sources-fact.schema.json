@@ -87,6 +87,11 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
     },
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$",
+      "description": "The immutable snapshot this normalized claim came from, when the refresh produced one."
+    },
     "provenance": {
       "$ref": "#/$defs/provenance"
     },

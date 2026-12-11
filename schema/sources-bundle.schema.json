@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-bundle.schema.json",
+  "title": "sources-bundle record",
+  "description": "Header record of a complete versioned JSON Lines export. The counts let an importer prove it received the whole bundle before writing anything. See docs/storage.md.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "sources-bundle"},
+    "schema_version": {"type": "integer", "const": 1},
+    "bundle_version": {"type": "integer", "const": 1},
+    "tool_version": {"type": "string", "minLength": 1},
+    "exported_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "raw": {"type": "boolean", "description": "True when raw observation records and their payload blobs are included."},
+    "complete": {"const": true},
+    "counts": {
+      "type": "object",
+      "description": "Exact record count per source-platform kind, excluding this header and cache entries.",
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    }
+  },
+  "additionalProperties": true,
+  "required": ["kind", "bundle_version", "tool_version", "exported_at", "complete", "counts"]
+}
