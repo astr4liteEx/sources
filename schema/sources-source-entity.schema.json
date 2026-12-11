@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-source-entity.schema.json",
+  "title": "sources-source-entity record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-source-entity"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "source_release_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "entity_kind": {
+      "enum": [
+        "product",
+        "release",
+        "series",
+        "hardware_model",
+        "vulnerability",
+        "dataset_row"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "normalized_key": {
+      "type": "string"
+    },
+    "cpe": {
+      "type": "string"
+    },
+    "purl": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "release": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "source_release_id",
+    "entity_kind"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "normalized_key"
+      ]
+    }
+  ]
+}

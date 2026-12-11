@@ -6,8 +6,11 @@ import (
 	"context"
 	"io"
 
+	"github.com/spf13/cobra"
+
 	"github.com/astr4liteEx/chainkit/cli"
 
+	"github.com/astr4liteEx/sources/internal/records"
 	"github.com/astr4liteEx/sources/internal/version"
 )
 
@@ -19,15 +22,24 @@ func NewTool() *cli.Tool {
 		Name:    "sources",
 		Summary: "Fetch inventory source facts and match them to assets",
 		Long: "sources is the inventory-facing source/fact platform for the tools suite.\n\n" +
-			"This 03.1 scaffold has only the tool identity: version, --version, --describe\n" +
-			"and help. Source packs, records, the fact store and network commands arrive\n" +
-			"in later plan 03 steps. The scaffold uses no network.",
+			"This 03.2 step defines the source-pack schema and the source-platform\n" +
+			"records, vocabulary and validation. Fetching, storage, matching and the\n" +
+			"assetcheck integration arrive in later plan 03 steps. The default check\n" +
+			"uses no network.",
 		Version: version.Version,
+		Commands: []*cobra.Command{
+			validateCommand(),
+		},
+		Globals: func(cmd *cobra.Command) {
+			// cli handles --describe before cobra; the flag makes it visible
+			// in help as well.
+			cmd.PersistentFlags().Bool("describe", false, "Print one JSON description and exit")
+		},
 
 		// Add every kind this tool owns when a command first emits it. cli
 		// already advertises command, version and problem (protocol P1.5,
 		// "Version advertisements and compatibility").
-		SchemaVersions: map[string]int{},
+		SchemaVersions: records.Kinds(),
 	}
 }
 

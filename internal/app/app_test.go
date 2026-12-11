@@ -64,7 +64,7 @@ func TestVersion(t *testing.T) {
 	if !ok {
 		t.Fatalf("schema_versions = %#v", doc["schema_versions"])
 	}
-	for _, kind := range []string{"version", "command", "problem"} {
+	for _, kind := range []string{"version", "command", "problem", "sources-fact", "sources-match", "sources-snapshot"} {
 		if versions[kind] != float64(1) {
 			t.Errorf("schema_versions[%q] = %v, want 1", kind, versions[kind])
 		}
@@ -143,7 +143,10 @@ func TestNoNetwork(t *testing.T) {
 		http.DefaultClient = oldClient
 	})
 
-	for _, args := range [][]string{{"version"}, {"--version"}, {"--describe"}, {"--help"}, {"help"}} {
+	for _, args := range [][]string{
+		{"version"}, {"--version"}, {"--describe"}, {"--help"}, {"help"},
+		{"validate", "../../testdata/records/valid/all.jsonl"},
+	} {
 		code, _, stderr := run(t, args...)
 		if code != 0 {
 			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)

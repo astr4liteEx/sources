@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-source-release.schema.json",
+  "title": "sources-source-release record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-source-release"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "definition_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "pack_schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "pack_version": {
+      "type": "string"
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "installed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "origin": {
+      "enum": [
+        "built-in",
+        "local-file",
+        "import",
+        "process-extension"
+      ]
+    },
+    "upstream_version": {
+      "type": "string"
+    },
+    "trust": {
+      "enum": [
+        "built-in",
+        "verified",
+        "local",
+        "community",
+        "unknown"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "policy": {
+      "$ref": "#/$defs/policy"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "source_id",
+    "definition_id",
+    "pack_schema_version",
+    "pack_version",
+    "content_hash",
+    "installed_at",
+    "origin",
+    "trust",
+    "enabled",
+    "policy"
+  ],
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "properties": {
+        "ttl_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "negative_ttl_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refresh_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "store": {
+          "enum": [
+            "fact",
+            "snapshot",
+            "cache-only"
+          ]
+        },
+        "retain_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "on_miss": {
+          "enum": [
+            "unavailable",
+            "not-found",
+            "stale"
+          ]
+        },
+        "on_stale": {
+          "enum": [
+            "serve-stale-marked",
+            "error",
+            "refresh"
+          ]
+        },
+        "failure": {
+          "enum": [
+            "keep-old",
+            "empty",
+            "fail-run"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "ttl_seconds",
+        "negative_ttl_seconds",
+        "refresh_seconds",
+        "store",
+        "retain_days",
+        "offline",
+        "on_miss",
+        "on_stale",
+        "failure"
+      ]
+    }
+  }
+}

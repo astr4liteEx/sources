@@ -1,0 +1,65 @@
+# Invented pack for tests and documentation examples. example.test is a
+# reserved documentation name; no live source is contacted by 03.2.
+schema_version: 1
+id: acme-lifecycle
+version: 1.0.0
+name: Acme lifecycle reference
+description: Invented end-of-life documentation used by the source-platform fixtures.
+maintainer: Acme documentation team
+license: CC-BY-4.0
+terms_url: https://docs.example.test/acme/terms
+homepage: https://docs.example.test/acme/lifecycle
+tags:
+  - domain:hardware
+  - predicate:eol
+inputs:
+  - name: product
+    type: product
+    required: true
+    max_length: 120
+outputs:
+  - predicate: eol_date
+    granularity: product
+  - predicate: support_status
+    granularity: product
+request:
+  mode: query
+  method: GET
+  url: https://docs.example.test/acme/lifecycle?product={product}
+  headers:
+    Accept: application/json
+  auth:
+    type: env
+    name: ACME_DOCS_TOKEN
+  timeout_ms: 10000
+  max_bytes: 1048576
+extract:
+  record_path: /items
+  entity_key: /name
+  name: /name
+  fields:
+    - predicate: eol_date
+      path: /eol
+      format: date
+    - predicate: support_status
+      path: /status
+      format: string
+  identifiers:
+    cpe: /cpe
+    purl: /purl
+    product_id: /id
+policy:
+  ttl_seconds: 900
+  negative_ttl_seconds: 300
+  refresh_seconds: 2592000
+  store: fact
+  retain_days: 90
+  offline: true
+  on_miss: unavailable
+  on_stale: serve-stale-marked
+  failure: keep-old
+fixtures:
+  - name: widgetrouter
+    request: request.json
+    response: response.json
+    observations: observations.jsonl

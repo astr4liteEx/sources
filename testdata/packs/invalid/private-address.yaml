@@ -1,0 +1,44 @@
+schema_version: 1
+id: acme-lifecycle
+version: 1.0.0
+name: Acme lifecycle reference
+description: Invented invalid fixture.
+maintainer: Acme documentation team
+license: CC-BY-4.0
+terms_url: https://docs.example.test/acme/terms
+inputs:
+  - name: product
+    type: product
+    required: true
+outputs:
+  - predicate: eol_date
+    granularity: product
+request:
+  mode: query
+  method: GET
+  url: https://127.0.0.1/acme/lifecycle?product={product}
+  timeout_ms: 10000
+  max_bytes: 1048576
+extract:
+  record_path: /items
+  entity_key: /name
+  name: /name
+  fields:
+    - predicate: eol_date
+      path: /eol
+      format: date
+policy:
+  ttl_seconds: 900
+  negative_ttl_seconds: 300
+  refresh_seconds: 2592000
+  store: fact
+  retain_days: 90
+  offline: true
+  on_miss: unavailable
+  on_stale: serve-stale-marked
+  failure: keep-old
+fixtures:
+  - name: widgetrouter
+    request: request.json
+    response: response.json
+    observations: observations.jsonl

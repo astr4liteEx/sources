@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-subject.schema.json",
+  "title": "sources-subject record",
+  "description": "Source-platform record; see docs/records.md. additionalProperties is true so readers preserve unknown members.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "sources-subject"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "manufacturer": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "cpe": {
+          "type": "string"
+        },
+        "purl": {
+          "type": "string"
+        },
+        "product_id": {
+          "type": "string"
+        },
+        "release": {
+          "type": "string"
+        },
+        "backported": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "manufacturer"
+          ]
+        },
+        {
+          "required": [
+            "model"
+          ]
+        },
+        {
+          "required": [
+            "product"
+          ]
+        },
+        {
+          "required": [
+            "cpe"
+          ]
+        },
+        {
+          "required": [
+            "purl"
+          ]
+        },
+        {
+          "required": [
+            "product_id"
+          ]
+        }
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "kind",
+    "id",
+    "revision",
+    "identity"
+  ]
+}

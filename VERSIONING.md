@@ -18,7 +18,14 @@ A release script, tag, archive and `SHA256SUMS` need their own approved step;
 this scaffold makes no such claim.
 
 Record-schema versions are separate from the tool version. `sources version`
-advertises the shared `version`, `command` and `problem` kinds at schema
-version 1. When a command first emits a kind this repository owns, add the kind
-to `cli.Tool.SchemaVersions` and bump it only by the protocol's compatibility
-rules (chainkit `docs/protocol.md` P1.5).
+advertises the shared `version`, `command` and `problem` kinds plus every
+source-platform record kind at schema version 1. When a command first emits a
+kind this repository owns, add the kind to `cli.Tool.SchemaVersions` and bump it
+only by the protocol's compatibility rules (chainkit `docs/protocol.md` P1.5).
+
+The source-pack schema and the fact vocabulary have their own versions:
+`internal/schema.PackVersion` and `internal/schema.VocabularyVersion`. They are
+published as [`schema/pack.schema.json`](schema/pack.schema.json) and
+[`schema/vocabulary.json`](schema/vocabulary.json). Adding a predicate or
+changing a pack meaning needs a new version and a compatibility note; do not
+change a published version in place.

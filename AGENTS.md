@@ -22,7 +22,8 @@ step that names it.
   a live source check is explicit and opt-in. Never make a test depend on a
   real source, a real scan, a report or client data.
 - Source packs are data with explicit trust. Declarative packs do not execute
-  code, and a pack cannot raise its own trust.
+  code, and a pack cannot raise its own trust. See
+  [`docs/packs.md`](docs/packs.md) and [`docs/records.md`](docs/records.md).
 - Secrets come from environment variables or a file, never argv, a pack, a
   fixture, a log, an export or a record.
 - Fixtures use documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`,
@@ -30,8 +31,9 @@ step that names it.
 
 ## Working rules
 
-- Scaffold only after 03.1: do not add pack schemas, providers, storage or
-  network commands before their plan step.
+- Step 03.2 defines the pack schema, records, vocabulary and validation. Do
+  not add fetching, providers, built-in sources, storage, matching or
+  assetcheck integration before their plan steps.
 - `scripts/check.sh` is CI and must pass. It runs `gofmt`, `go vet`, `go test`,
   a static build, the command smoke tests and ShellCheck when it is installed.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.

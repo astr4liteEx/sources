@@ -1,0 +1,108 @@
+{
+  "vocabulary_version": 1,
+  "predicates": [
+    {
+      "name": "eol_date",
+      "value_type": "date",
+      "granularity": [
+        "family",
+        "product",
+        "release",
+        "version"
+      ],
+      "description": "The date the source says the product or release reaches end of life."
+    },
+    {
+      "name": "support_status",
+      "value_type": "enum",
+      "values": [
+        "supported",
+        "unsupported",
+        "announced",
+        "end_of_sale",
+        "end_of_life",
+        "unknown"
+      ],
+      "granularity": [
+        "family",
+        "product",
+        "release",
+        "version"
+      ],
+      "description": "The source's support state, kept as the source states it."
+    },
+    {
+      "name": "release_date",
+      "value_type": "date",
+      "granularity": [
+        "product",
+        "release",
+        "version"
+      ],
+      "description": "The date the source says a release became available."
+    },
+    {
+      "name": "cve",
+      "value_type": "string",
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "A CVE identifier associated with the source entity or release."
+    },
+    {
+      "name": "affected_range",
+      "value_type": "string",
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "The source's affected version range, kept as source text."
+    },
+    {
+      "name": "fixed_version",
+      "value_type": "string",
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "The first version the source says fixes the issue."
+    },
+    {
+      "name": "severity",
+      "value_type": "enum",
+      "values": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "critical",
+        "unknown"
+      ],
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "The source's severity for a vulnerability claim."
+    },
+    {
+      "name": "kev",
+      "value_type": "bool",
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "Whether the source lists the vulnerability as known exploited."
+    },
+    {
+      "name": "epss",
+      "value_type": "number",
+      "unit": "probability",
+      "granularity": [
+        "release",
+        "version"
+      ],
+      "description": "The source's EPSS probability from 0 to 1."
+    }
+  ]
+}
