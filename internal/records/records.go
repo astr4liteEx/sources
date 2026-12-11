@@ -28,6 +28,7 @@ const (
 	KindSnapshot         = "sources-snapshot"
 	KindIngestRun        = "sources-ingest-run"
 	KindBundle           = "sources-bundle"
+	KindAnswer           = "sources-answer"
 )
 
 // Kinds returns every owned record kind and its current schema version.
@@ -47,6 +48,7 @@ func Kinds() map[string]int {
 		KindSnapshot:         schema.RecordVersion,
 		KindIngestRun:        schema.RecordVersion,
 		KindBundle:           schema.RecordVersion,
+		KindAnswer:           schema.RecordVersion,
 	}
 }
 
@@ -504,3 +506,42 @@ type Bundle struct {
 
 func (Bundle) RecordKind() string       { return KindBundle }
 func (Bundle) RecordSchemaVersion() int { return schema.RecordVersion }
+
+// Answer is one response to an assetcheck-style subject query. It is an
+// output-only record: the store never keeps it. Facts and matches are the
+// current records for the subject; Candidates are the tied entities of an
+// ambiguous match, named so an interactive caller can ask a person.
+type Answer struct {
+	Kind            string                    `json:"kind"`
+	SchemaVersion   int                       `json:"schema_version,omitzero"`
+	ID              string                    `json:"id"`
+	Status          string                    `json:"status"`
+	SubjectID       string                    `json:"subject_id,omitzero"`
+	SubjectRevision string                    `json:"subject_revision,omitzero"`
+	CheckedAt       string                    `json:"checked_at"`
+	Reason          string                    `json:"reason,omitzero"`
+	Facts           []Fact                    `json:"facts,omitzero"`
+	Matches         []Match                   `json:"matches,omitzero"`
+	Candidates      []AnswerCandidate         `json:"candidates,omitzero"`
+	Extra           map[string]jsontext.Value `json:",embed"`
+}
+
+func (Answer) RecordKind() string       { return KindAnswer }
+func (Answer) RecordSchemaVersion() int { return schema.RecordVersion }
+
+// AnswerCandidate is one source entity tied in an ambiguous match. ProductID
+// and Release are what an interactive resolver can save on the inventory
+// component; EntityID is the source-side identity.
+type AnswerCandidate struct {
+	EntityID   string                    `json:"entity_id"`
+	Name       string                    `json:"name,omitzero"`
+	Version    string                    `json:"version,omitzero"`
+	Release    string                    `json:"release,omitzero"`
+	CPE        string                    `json:"cpe,omitzero"`
+	ProductID  string                    `json:"product_id,omitzero"`
+	MatchID    string                    `json:"match_id,omitzero"`
+	Tier       int                       `json:"tier,omitzero"`
+	Confidence string                    `json:"confidence,omitzero"`
+	Reasons    []string                  `json:"reasons,omitzero"`
+	Extra      map[string]jsontext.Value `json:",embed"`
+}

@@ -20,9 +20,12 @@ chainkit's shared kinds or another tool's records:
 | snapshot | `sources-snapshot` |
 | ingest_run | `sources-ingest-run` |
 | bundle | `sources-bundle` |
+| answer | `sources-answer` |
 
 Each published schema is `schema/<kind>.schema.json`; the fact vocabulary is
 [schema/vocabulary.json](../schema/vocabulary.json). All are schema version 1.
+`sources-answer` is an output-only record: `query` writes it and the store never
+keeps it.
 A missing `schema_version` means 1, as chainkit's protocol requires. Unknown
 members are preserved; extension members use the `x-` prefix. The validator
 rejects other unknown members so a typo does not become silent data.
@@ -164,6 +167,13 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   and exact per-kind counts. It is never stored as a durable record; import
   validates the counts before writing anything. See
   [storage.md](storage.md).
+- **answer** — one response to a batch subject query: the preserved query id,
+  `status`, checked time, optional subject id/revision and reason, the current
+  facts and matches, and the tied candidates of an ambiguous match. Status is
+  `matched`, `ambiguous`, `unmatched`, `not-covered`, `stale`, `unavailable`,
+  `offline` or `error`. Only `matched` and `stale` carry facts; `ambiguous`
+  names source entities with the product id and release an interactive caller
+  may save. The record is output-only and never stored.
 
 ## Append-only and supersedes
 

@@ -232,6 +232,11 @@ var SnapshotStatuses = []string{"complete", "partial", "stale"}
 // IngestStatuses describe one refresh transaction.
 var IngestStatuses = []string{"committed", "failed", "partial"}
 
+// AnswerStatuses are the outcomes of one subject query. Matched and stale
+// answers carry facts; ambiguous carries candidates; the rest explain why no
+// fact is available.
+var AnswerStatuses = []string{"matched", "ambiguous", "unmatched", "not-covered", "stale", "unavailable", "offline", "error"}
+
 // HighStakesPredicates require a confirmed or exact match before a subject
 // fact may be stored. The list is policy data, not a property of a source.
 var HighStakesPredicates = map[string]bool{

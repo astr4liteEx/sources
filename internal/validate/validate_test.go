@@ -28,7 +28,7 @@ func TestValidPack(t *testing.T) {
 
 func TestValidRecords(t *testing.T) {
 	result := Check("all.jsonl", read(t, "testdata", "records", "valid", "all.jsonl"))
-	if result.Packs != 0 || result.Records != 13 {
+	if result.Packs != 0 || result.Records != 14 {
 		t.Fatalf("counts = %+v", result)
 	}
 	if len(result.Problems) != 0 {

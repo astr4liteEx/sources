@@ -22,10 +22,10 @@ func NewTool() *cli.Tool {
 		Name:    "sources",
 		Summary: "Fetch inventory source facts and match them to assets",
 		Long: "sources is the inventory-facing source/fact platform for the tools suite.\n\n" +
-			"This 03.5 step adds canonical subjects and aliases, tiered matching\n" +
-			"with confidence and reasons, the ambiguous and unmatched queues, and\n" +
-			"manual confirm/reject/override decisions. The assetcheck integration\n" +
-			"arrives in a later plan 03 step. The default check uses no network.",
+			"This 03.6 step adds a local query command for assetcheck: one answer\n" +
+			"per subject query, preserving the query id. The command reads the\n" +
+			"store only and never fetches. Fetch, store, matching and manual\n" +
+			"decisions stay separate. The default check uses no network.",
 		Version: version.Version,
 		Commands: []*cobra.Command{
 			validateCommand(),
@@ -41,6 +41,7 @@ func NewTool() *cli.Tool {
 			subjectCommand(),
 			aliasCommand(),
 			matchCommand(),
+			queryCommand(),
 		},
 		Globals: func(cmd *cobra.Command) {
 			// cli handles --describe before cobra; the flag makes it visible
