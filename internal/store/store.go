@@ -27,7 +27,7 @@ import (
 
 // SchemaVersion is the local store schema. A migration appends a version; it
 // never rewrites an applied migration.
-const SchemaVersion = 1
+const SchemaVersion = 2
 
 // File names inside one data directory.
 const (
@@ -250,6 +250,15 @@ CREATE TABLE snapshot_pins (
   snapshot_id TEXT PRIMARY KEY,
   owner TEXT NOT NULL,
   pinned_at TEXT NOT NULL
+);
+`,
+	2: `
+CREATE TABLE subject_history (
+  subject_id TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  body BLOB NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(subject_id, revision)
 );
 `,
 }

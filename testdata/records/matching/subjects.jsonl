@@ -1,0 +1,3 @@
+{"kind":"sources-subject","schema_version":1,"id":"subj-widgetapp-85","revision":"rev-1","identity":{"manufacturer":"Acme","product":"WidgetApp Server","version":"8.5.62","release":"8.5"}}
+{"kind":"sources-subject","schema_version":1,"id":"subj-widgetapp-90","revision":"rev-1","identity":{"manufacturer":"Acme","product":"WidgetApp Server","version":"9.0.1","release":"9.0"}}
+{"kind":"sources-subject","schema_version":1,"id":"subj-router-9300","revision":"rev-1","identity":{"manufacturer":"Acme","product":"WidgetRouter","model":"WidgetRouter 9300"}}

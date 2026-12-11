@@ -723,6 +723,7 @@ func ingestCommand() *cobra.Command {
 			var release *records.SourceRelease
 			var snapshotID string
 			observations := 0
+			entities := 0
 			kept := make([]any, 0, len(values))
 			for _, value := range values {
 				switch record := value.(type) {
@@ -732,6 +733,8 @@ func ingestCommand() *cobra.Command {
 					snapshotID = record.ID
 				case *records.Observation:
 					observations++
+				case *records.SourceEntity:
+					entities++
 				case *records.CacheEntry, *records.Bundle:
 					// Cache entries are disposable and never durable; an
 					// export header is not a stored record.
@@ -765,6 +768,9 @@ func ingestCommand() *cobra.Command {
 				return cli.Exit(cli.ExitUnavailable, err)
 			}
 			out := cli.NewOutput(cmd.OutOrStdout(), cmd.ErrOrStderr(), "sources")
+			if entities > 0 {
+				evaluateAfterIngest(cmd.Context(), s, out)
+			}
 			if err := out.Write(run); err != nil {
 				return cli.Exit(cli.ExitUnavailable, err)
 			}

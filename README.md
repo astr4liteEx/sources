@@ -6,15 +6,14 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.4. It defines the versioned source-pack authoring schema with
-canonical content/policy hashes and offline fixture replay, the source-platform
-records, the fact vocabulary, the two built-in packs (`eol-network` and
-`endoflife-date`), a bounded `sources fetch` surface, and a local durable store
-with an append-only fact history, short-TTL request cache, negative cache,
-immutable snapshots, per-source/per-predicate policy and versioned
-export/import. Matching and assetcheck integration arrive in later plan 03
-steps. The default check uses no network and there is no knowledgebase
-dependency.
+This is step 03.5. It defines the source-pack schema and offline fixture
+replay, the source-platform records and fact vocabulary, the two built-in
+packs, a bounded `sources fetch` surface, a local durable store with
+append-only fact history, short-TTL cache, immutable snapshots and
+export/import, and canonical subjects, aliases, tiered matching with
+confidence and reasons, review queues and manual overrides. Assetcheck
+integration arrives in a later plan 03 step. The default check uses no
+network and there is no knowledgebase dependency.
 
 - Pack format, canonical hashes and fixture replay:
   [docs/packs.md](docs/packs.md)
@@ -24,6 +23,8 @@ dependency.
   [docs/records.md](docs/records.md)
 - Durable facts, request cache, snapshots, policy and bundles:
   [docs/storage.md](docs/storage.md)
+- Subjects, aliases, tiers, review queues and manual decisions:
+  [docs/matching.md](docs/matching.md)
 - Machine schemas: [schema/](schema/) with
   [pack.schema.json](schema/pack.schema.json) and
   [vocabulary.json](schema/vocabulary.json)
@@ -72,6 +73,15 @@ sources snapshot list|show|current|pin|prune
 sources export --out <file> [--raw]
 sources import <file>
 sources ingest <fetch.jsonl>
+sources subject put <file> | list | show <id> | history <id>
+sources alias add <subject-id> --alias <text> --actor <name>
+sources alias withdraw <alias-id> --actor <name>
+sources alias list [--subject <id>] [--all]
+sources match subject <subject-id> [--source-release <id>]
+sources match list|ambiguous|unmatched|conflicts|show|conflict
+sources match confirm|reject <match-id> --actor <name> [--note <text>]
+sources match override <match-id> --entity <id> --actor <name>
+sources match re-evaluate [--subject <id>] [--source-release <id>]
 sources store backup --out <file> [--blobs]
 sources help        # usage and the current command surface
 sources --help      # usage on stdout
@@ -129,6 +139,7 @@ internal/source/      pack-to-source-release and deterministic ids
 internal/blob/        content-addressed raw payload directory
 internal/cache/       request-cache key, TTL and verification rules
 internal/policy/      source and per-predicate policy resolution
+internal/match/       canonical subjects, tiers, aliases and re-evaluation
 internal/store/       SQLite facts, cache, snapshots, bundles and backups
 schema/               published JSON Schemas and the vocabulary
 docs/                 pack, record, fetch and storage documentation
