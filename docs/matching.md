@@ -48,10 +48,16 @@ Reason codes are closed: `cpe_exact`, `purl_exact`, `product_id_exact`,
 `version_mismatch`, `edition_mismatch`, `source_release_changed` and
 `subject_revision_changed`. Every match carries at least one.
 
-Version comparison is component-wise: `8.5.62` belongs to cycle `8.5`, not
-`8.50`, and `9.0` does not belong to `8.5`. A version-specific entity that
-does not contain the installed version is rejected with
-`version_mismatch`, not quietly attached to the product.
+Version comparison is component-wise. A standard semantic version is parsed
+with `hashicorp/go-version`; a distro epoch (`2:1.0`) is packaging and is
+removed before the cycle test; a simple numeric version with one vendor letter
+suffix (`1.0.2f`) uses the run fallback. Any other form is outside the grammar
+and is not in the cycle, so the match is rejected or left for review rather
+than ordered by a guess. `8.5.62` belongs to cycle `8.5`, not `8.50`, and `9.0`
+does not belong to `8.5`. A version-specific entity that does not contain the
+installed version is rejected with `version_mismatch`, not quietly attached to
+the product. The same representative table is in `testdata/versions/s12.json`
+and is run by `TestRepresentativeVersionTable`.
 
 ## What matching never does
 
