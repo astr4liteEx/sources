@@ -1,0 +1,24 @@
+# Versioning
+
+The repository is **checkout-only** for now: build from a checkout. There is no
+remote, tag, release archive, `go install` promise or publication claim, and
+nothing is published.
+
+`internal/version.Version` is `dev` in a checkout. A future release build can
+stamp it at link time:
+
+```sh
+version=0.1.0
+go build -trimpath \
+  -ldflags "-X github.com/astr4liteEx/sources/internal/version.Version=$version" \
+  -o bin/sources ./cmd/sources
+```
+
+A release script, tag, archive and `SHA256SUMS` need their own approved step;
+this scaffold makes no such claim.
+
+Record-schema versions are separate from the tool version. `sources version`
+advertises the shared `version`, `command` and `problem` kinds at schema
+version 1. When a command first emits a kind this repository owns, add the kind
+to `cli.Tool.SchemaVersions` and bump it only by the protocol's compatibility
+rules (chainkit `docs/protocol.md` P1.5).

@@ -2,113 +2,151 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/astr4liteEx/sources/internal/version"
 )
 
+// run calls the command in process with an empty PATH, so extension discovery
+// is deterministic and the test never runs another program.
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
+	t.Setenv("PATH", t.TempDir())
 	var stdout, stderr bytes.Buffer
-	code := Run(args, &stdout, &stderr)
+	code := Run(context.Background(), args, strings.NewReader(""), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
+}
+
+// documents decodes JSON Lines output. Every command in the scaffold writes
+// one line.
+func documents(t *testing.T, output string) []map[string]any {
+	t.Helper()
+	if output == "" {
+		return nil
+	}
+	lines := strings.Split(strings.TrimSuffix(output, "\n"), "\n")
+	docs := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(line), &doc); err != nil {
+			t.Fatalf("not JSON Lines: %v: %q", err, line)
+		}
+		docs = append(docs, doc)
+	}
+	return docs
+}
+
+func TestVersion(t *testing.T) {
+	code, stdout, stderr := run(t, "version")
+	if code != 0 {
+		t.Fatalf("version: exit %d, stderr %q", code, stderr)
+	}
+	if stderr != "" {
+		t.Fatalf("version: stderr = %q, want empty", stderr)
+	}
+	docs := documents(t, stdout)
+	if len(docs) != 1 {
+		t.Fatalf("version: %d records, want 1", len(docs))
+	}
+	doc := docs[0]
+	if doc["kind"] != "version" || doc["schema_version"] != float64(1) {
+		t.Fatalf("version record = %v", doc)
+	}
+	if doc["version"] != version.Version {
+		t.Fatalf("version = %v, want %q", doc["version"], version.Version)
+	}
+	versions, ok := doc["schema_versions"].(map[string]any)
+	if !ok {
+		t.Fatalf("schema_versions = %#v", doc["schema_versions"])
+	}
+	for _, kind := range []string{"version", "command", "problem"} {
+		if versions[kind] != float64(1) {
+			t.Errorf("schema_versions[%q] = %v, want 1", kind, versions[kind])
+		}
+	}
+
+	flagCode, flagOut, flagErr := run(t, "--version")
+	if flagCode != 0 || flagOut != stdout || flagErr != "" {
+		t.Fatalf("--version = exit %d, stdout %q, stderr %q", flagCode, flagOut, flagErr)
+	}
 }
 
 func TestDescribe(t *testing.T) {
 	code, stdout, stderr := run(t, "--describe")
 	if code != 0 {
-		t.Fatalf("exit %d, stderr %q", code, stderr)
+		t.Fatalf("--describe: exit %d, stderr %q", code, stderr)
 	}
-	if stderr != "" {
-		t.Fatalf("stderr = %q, want empty", stderr)
+	docs := documents(t, stdout)
+	if len(docs) != 1 {
+		t.Fatalf("--describe: %d lines, want 1", len(docs))
 	}
-	if strings.Count(stdout, "\n") != 1 {
-		t.Fatalf("describe is not one line: %q", stdout)
+	if docs[0]["summary"] == "" || docs[0]["version"] != version.Version {
+		t.Fatalf("describe = %v", docs[0])
 	}
-	var got description
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("describe is not JSON: %v: %q", err, stdout)
-	}
-	want := description{
-		Summary: "Local inventory source and fact platform",
-		Usage:   "sources <command> [flags]",
-		Version: version.String(),
-	}
-	if got != want {
-		t.Fatalf("describe = %+v, want %+v", got, want)
-	}
-}
 
-func TestVersion(t *testing.T) {
-	for _, args := range [][]string{{"version"}, {"--version"}, {"-V"}} {
-		code, stdout, stderr := run(t, args...)
-		if code != 0 {
-			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
-		}
-		var got versionRecord
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-			t.Fatalf("%v: version is not JSON: %v: %q", args, err, stdout)
-		}
-		if got.Kind != "version" || got.SchemaVersion != 1 || got.Version != "0.0.0-dev" {
-			t.Fatalf("%v: version record = %+v", args, got)
-		}
-		if got.SchemaVersions == nil || len(got.SchemaVersions) != 0 {
-			t.Fatalf("%v: schema_versions = %#v, want empty object", args, got.SchemaVersions)
-		}
+	// Every built-in command answers --describe without doing work (P5.1).
+	code, stdout, _ = run(t, "version", "--describe")
+	if code != 0 {
+		t.Fatalf("version --describe: exit %d", code)
+	}
+	docs = documents(t, stdout)
+	if len(docs) != 1 || docs[0]["kind"] != "command" ||
+		docs[0]["name"] != "version" || docs[0]["source"] != "builtin" {
+		t.Fatalf("version --describe = %v", docs)
 	}
 }
 
 func TestHelp(t *testing.T) {
-	for _, args := range [][]string{{"help"}, {"--help"}, {"-h"}} {
+	for _, args := range [][]string{{"--help"}, {"help"}} {
 		code, stdout, stderr := run(t, args...)
 		if code != 0 {
 			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
 		}
-		for _, want := range []string{"Usage:", "sources <command>", "version", "--describe"} {
+		for _, want := range []string{"sources", "version", "--describe"} {
 			if !strings.Contains(stdout, want) {
-				t.Fatalf("%v: help does not contain %q:\n%s", args, want, stdout)
+				t.Fatalf("%v: help does not name %q:\n%s", args, want, stdout)
 			}
 		}
 	}
-}
 
-func TestUsageErrors(t *testing.T) {
-	tests := [][]string{
-		nil,
-		{"unknown"},
-		{"help", "extra"},
-		{"version", "extra"},
-		{"--describe", "extra"},
+	code, _, stderr := run(t)
+	if code != 2 {
+		t.Fatalf("bare tool: exit %d, want 2", code)
 	}
-	for _, args := range tests {
-		code, stdout, stderr := run(t, args...)
-		if code != 2 {
-			t.Fatalf("%v: exit %d, want 2", args, code)
-		}
-		if stdout != "" {
-			t.Fatalf("%v: stdout = %q, want empty", args, stdout)
-		}
-		if !strings.Contains(stderr, "sources:") || !strings.Contains(stderr, "sources help") {
-			t.Fatalf("%v: stderr = %q", args, stderr)
-		}
+	if !strings.Contains(stderr, "Usage:") {
+		t.Fatalf("bare tool: stderr = %q", stderr)
 	}
 }
 
-type failingWriter struct{}
+type roundTripFunc func(*http.Request) (*http.Response, error)
 
-func (failingWriter) Write([]byte) (int, error) {
-	return 0, errors.New("write failed")
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
 }
 
-func TestOutputFailure(t *testing.T) {
-	var stderr bytes.Buffer
-	if code := Run([]string{"version"}, failingWriter{}, &stderr); code != 3 {
-		t.Fatalf("exit %d, want 3", code)
-	}
-	if !strings.Contains(stderr.String(), "write failed") {
-		t.Fatalf("stderr = %q", stderr.String())
+// TestNoNetwork proves the scaffold commands finish without a network call.
+// The scaffold imports no HTTP client; this guard makes a future default-client
+// call fail the test instead of leaving the suite.
+func TestNoNetwork(t *testing.T) {
+	oldTransport, oldClient := http.DefaultTransport, http.DefaultClient
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("unexpected network request to %s", r.URL)
+	})
+	http.DefaultClient = &http.Client{Transport: http.DefaultTransport}
+	t.Cleanup(func() {
+		http.DefaultTransport = oldTransport
+		http.DefaultClient = oldClient
+	})
+
+	for _, args := range [][]string{{"version"}, {"--version"}, {"--describe"}, {"--help"}, {"help"}} {
+		code, _, stderr := run(t, args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
+		}
 	}
 }

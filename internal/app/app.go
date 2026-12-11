@@ -1,105 +1,38 @@
-// Package app implements the sources command line.
+// Package app holds the sources command tree and the in-process entry point
+// its tests call (chainkit style.md S11.3 and S12.1).
 package app
 
 import (
-	"encoding/json"
-	"fmt"
+	"context"
 	"io"
+
+	"github.com/astr4liteEx/chainkit/cli"
 
 	"github.com/astr4liteEx/sources/internal/version"
 )
 
-const (
-	summary = "Local inventory source and fact platform"
-	usage   = "sources <command> [flags]"
-)
+// NewTool describes the tool once. cli generates version, --version, help,
+// --describe, completion and extension dispatch from this tree (style.md
+// S2.31), so the command metadata cannot drift from the command surface.
+func NewTool() *cli.Tool {
+	return &cli.Tool{
+		Name:    "sources",
+		Summary: "Fetch inventory source facts and match them to assets",
+		Long: "sources is the inventory-facing source/fact platform for the tools suite.\n\n" +
+			"This 03.1 scaffold has only the tool identity: version, --version, --describe\n" +
+			"and help. Source packs, records, the fact store and network commands arrive\n" +
+			"in later plan 03 steps. The scaffold uses no network.",
+		Version: version.Version,
 
-type description struct {
-	Summary string `json:"summary"`
-	Usage   string `json:"usage"`
-	Version string `json:"version"`
-}
-
-type versionRecord struct {
-	Kind           string         `json:"kind"`
-	SchemaVersion  int            `json:"schema_version"`
-	Version        string         `json:"version"`
-	SchemaVersions map[string]int `json:"schema_versions"`
-}
-
-// Run executes sources with the arguments after the program name and returns
-// its exit code.
-func Run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		return usageError(stderr, "a command is required")
-	}
-	switch args[0] {
-	case "--describe":
-		if len(args) != 1 {
-			return usageError(stderr, "--describe takes no arguments")
-		}
-		if err := writeJSON(stdout, description{summary, usage, version.String()}); err != nil {
-			return failed(stderr, err)
-		}
-		return 0
-	case "help", "--help", "-h":
-		if len(args) != 1 {
-			return usageError(stderr, "help takes no arguments")
-		}
-		if _, err := io.WriteString(stdout, helpText); err != nil {
-			return failed(stderr, err)
-		}
-		return 0
-	case "version", "--version", "-V":
-		if len(args) != 1 {
-			return usageError(stderr, "version takes no arguments")
-		}
-		record := versionRecord{
-			Kind:           "version",
-			SchemaVersion:  1,
-			Version:        version.String(),
-			SchemaVersions: map[string]int{},
-		}
-		if err := writeJSON(stdout, record); err != nil {
-			return failed(stderr, err)
-		}
-		return 0
-	default:
-		return usageError(stderr, fmt.Sprintf("unknown command %q", args[0]))
+		// Add every kind this tool owns when a command first emits it. cli
+		// already advertises command, version and problem (protocol P1.5,
+		// "Version advertisements and compatibility").
+		SchemaVersions: map[string]int{},
 	}
 }
 
-func writeJSON(w io.Writer, value any) error {
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	return enc.Encode(value)
+// Run is the whole program apart from reading os.Args and the streams, so a
+// test can call it with in-memory streams (style.md S11.4).
+func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return cli.Run(ctx, NewTool(), args, stdin, stdout, stderr)
 }
-
-func usageError(stderr io.Writer, message string) int {
-	fmt.Fprintf(stderr, "sources: %s\n", message)
-	fmt.Fprintln(stderr, "Run 'sources help' for usage.")
-	return 2
-}
-
-func failed(stderr io.Writer, err error) int {
-	fmt.Fprintf(stderr, "sources: %v\n", err)
-	return 3
-}
-
-const helpText = `sources is the local inventory source and fact platform.
-
-Usage:
-  sources <command> [flags]
-
-Commands:
-  help          Show this help
-  version       Print one version record
-
-Flags:
-  --describe    Print one JSON description of the tool
-  -h, --help    Show this help
-  -V, --version Print one version record
-
-This 03.1 scaffold has no source, fact, cache or match commands yet.
-Records are JSON Lines; see README.md.
-`

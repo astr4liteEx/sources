@@ -1,34 +1,41 @@
 # Agent notes
 
-Follow the rebuild rules in [`../AGENTS.md`](../AGENTS.md). This repository was
-created by step 03.1; keep a change inside the step that names it. Do not add
-source packs, fetching, storage, matching, report pins or assetcheck
-integration before their steps (03.2+).
+Follow the suite rules in [`../AGENTS.md`](../AGENTS.md). Read
+[`chainkit/docs/protocol.md`](../chainkit/docs/protocol.md) and
+[`chainkit/docs/style.md`](../chainkit/docs/style.md) before changing a command
+or a record. This repository was created by step 03.1; keep a change inside the
+step that names it.
 
 ## Boundaries
 
-- Local-first and Linux-only. One binary, `sources`; no server, daemon or
-  hosted dependency.
+- `sources` is the inventory-facing source and fact platform. It owns source
+  packs, network egress, raw payloads, observations, durable facts, snapshots,
+  caches, matches, conflicts and provenance. It does not own the inventory
+  (assetlist), verdicts (assetcheck), report content or knowledgebase content,
+  and it must not depend on knowledgebase.
+- Local-first and Linux-only. One binary, local files, local storage later; no
+  server, daemon or hosted dependency.
 - JSON Lines records on the process boundary. Every record has `kind` and
   `schema_version`; unknown members are preserved and filters pass through
   records they do not own.
-- No network in the default check or default tests. Use fixtures and fake
-  services; live-source tests are opt-in.
-- Secrets come from environment variables or a `0600` file, never argv, a
-  pack, a fixture, a log, an export or a record.
+- **No network in tests or the default check.** Use fixtures and fake services;
+  a live source check is explicit and opt-in. Never make a test depend on a
+  real source, a real scan, a report or client data.
 - Source packs are data with explicit trust. Declarative packs do not execute
   code, and a pack cannot raise its own trust.
-- Never commit real inventories, scans, client data, tokens or private paths.
-  Fixtures use documentation addresses and invented products.
+- Secrets come from environment variables or a file, never argv, a pack, a
+  fixture, a log, an export or a record.
+- Fixtures use documentation addresses (`192.0.2.0/24`, `198.51.100.0/24`,
+  `2001:db8::/32`) and `example.test` names.
 
 ## Working rules
 
-- `scripts/check.sh` is the gate and must pass. It runs the required-file and
-  docs-link check, `gofmt`, `go vet`, `go test`, a static build and the
-  `--describe`/`help`/`version` smoke tests.
+- Scaffold only after 03.1: do not add pack schemas, providers, storage or
+  network commands before their plan step.
+- `scripts/check.sh` is CI and must pass. It runs `gofmt`, `go vet`, `go test`,
+  a static build, the command smoke tests and ShellCheck when it is installed.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.
 - Add a test with every behaviour change. Keep `internal/version` the only
   version source.
-- Do not add a remote, push, tag or release. The repository stays local.
-- Keep every relative documentation link working; README.md and AGENTS.md must
-  link every other tracked page.
+- Do not add a remote, push, tag or release. The repository is checkout-only;
+  see [`VERSIONING.md`](VERSIONING.md).
