@@ -178,6 +178,17 @@
             "name": {
               "type": "string",
               "minLength": 1
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "header": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scheme": {
+              "type": "string",
+              "minLength": 1
             }
           },
           "patternProperties": {
@@ -198,6 +209,34 @@
           "type": "integer",
           "minimum": 1024,
           "maximum": 67108864
+        },
+        "rate_limit": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            },
+            "keyed_requests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false,
+          "required": [
+            "requests",
+            "window_seconds"
+          ]
         }
       },
       "patternProperties": {
@@ -248,6 +287,57 @@
                   "bool",
                   "version"
                 ]
+              },
+              "optional": {
+                "type": "boolean"
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "default": {
+                "type": "string"
+              },
+              "at": {
+                "enum": [
+                  "record",
+                  "nested"
+                ]
+              },
+              "valid_from": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "valid_to": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/"
+                    },
+                    "equals": {},
+                    "value": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "patternProperties": {
+                    "^x-": true
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "value"
+                  ]
+                }
               }
             },
             "patternProperties": {
@@ -255,9 +345,30 @@
             },
             "additionalProperties": false,
             "required": [
-              "predicate",
-              "path",
-              "format"
+              "predicate"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "path",
+                  "format"
+                ],
+                "not": {
+                  "required": [
+                    "cases"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "cases"
+                ],
+                "not": {
+                  "required": [
+                    "path"
+                  ]
+                }
+              }
             ]
           }
         },
@@ -266,6 +377,129 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^/"
+          }
+        },
+        "nested": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "entity_key": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "identifiers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^/"
+              }
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "entity_key",
+            "name"
+          ]
+        },
+        "as_of": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "format": {
+              "enum": [
+                "date",
+                "datetime"
+              ]
+            },
+            "scope": {
+              "enum": [
+                "record",
+                "root"
+              ]
+            },
+            "fallback": {
+              "enum": [
+                "fetched_at"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "format"
+          ]
+        },
+        "upstream_version": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "scope": {
+              "enum": [
+                "record",
+                "root"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false,
+          "required": [
+            "path"
+          ]
+        },
+        "identifier_lists": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "type_path": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value_path": {
+                "type": "string",
+                "pattern": "^/"
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "type_path",
+              "type",
+              "value_path"
+            ]
           }
         }
       },

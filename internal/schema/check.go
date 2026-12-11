@@ -59,7 +59,9 @@ func ValidCPE(s string) bool {
 		return strings.Count(s, ":") >= 3 && !strings.ContainsAny(s, " \t\r\n")
 	}
 	if strings.HasPrefix(s, "cpe:2.3:") {
-		return strings.Count(s, ":") >= 12 && !strings.ContainsAny(s, " \t\r\n")
+		// The API feeds often use the short formatted string with only
+		// part, vendor and product; a full 13-component string also passes.
+		return strings.Count(s, ":") >= 4 && !strings.ContainsAny(s, " \t\r\n")
 	}
 	return false
 }

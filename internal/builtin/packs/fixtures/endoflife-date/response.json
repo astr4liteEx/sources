@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.2.1",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "total": 2,
+  "result": [
+    {
+      "name": "tomcat",
+      "label": "Apache Tomcat",
+      "identifiers": [
+        {"type": "cpe", "id": "cpe:2.3:a:apache:tomcat"}
+      ],
+      "labels": {"eoas": "2024-01-01", "eol": "2024-03-31", "eoes": null, "discontinued": null},
+      "releases": [
+        {
+          "name": "8.5",
+          "label": "8.5",
+          "releaseDate": "2018-06-20",
+          "isLts": false,
+          "ltsFrom": null,
+          "isEol": true,
+          "eolFrom": "2024-03-31",
+          "isEoes": null,
+          "eoesFrom": null,
+          "isMaintained": false,
+          "latest": {"name": "8.5.100", "date": "2024-03-25", "link": "https://tomcat.apache.org/"}
+        },
+        {
+          "name": "9.0",
+          "label": "9.0",
+          "releaseDate": "2017-09-27",
+          "isLts": false,
+          "ltsFrom": null,
+          "isEol": false,
+          "eolFrom": "2027-12-31",
+          "isEoes": null,
+          "eoesFrom": null,
+          "isMaintained": true,
+          "latest": {"name": "9.0.100", "date": "2026-11-01", "link": "https://tomcat.apache.org/"}
+        }
+      ]
+    },
+    {
+      "name": "nodejs",
+      "label": "Node.js",
+      "identifiers": [
+        {"type": "cpe", "id": "cpe:2.3:a:nodejs:node.js"}
+      ],
+      "labels": {"eoas": null, "eol": null, "eoes": null, "discontinued": null},
+      "releases": [
+        {
+          "name": "20",
+          "label": "20.x",
+          "releaseDate": "2023-04-18",
+          "isLts": true,
+          "ltsFrom": "2023-10-24",
+          "isEol": true,
+          "eolFrom": "2026-04-30",
+          "isEoes": null,
+          "eoesFrom": null,
+          "isMaintained": false,
+          "latest": {"name": "20.18.0", "date": "2024-10-08", "link": "https://nodejs.org/"}
+        },
+        {
+          "name": "21",
+          "label": "21.x",
+          "releaseDate": "2023-10-17",
+          "isLts": false,
+          "ltsFrom": null,
+          "isEol": false,
+          "eolFrom": null,
+          "isEoes": null,
+          "eoesFrom": null,
+          "isMaintained": false,
+          "latest": {"name": "21.7.3", "date": "2024-04-10", "link": "https://nodejs.org/"}
+        },
+        {
+          "name": "22",
+          "label": "22.x",
+          "releaseDate": "2024-04-24",
+          "isLts": true,
+          "ltsFrom": "2024-10-29",
+          "isEol": false,
+          "eolFrom": "2027-04-30",
+          "isEoes": null,
+          "eoesFrom": null,
+          "isMaintained": false,
+          "latest": {"name": "22.11.0", "date": "2024-10-29", "link": "https://nodejs.org/"}
+        }
+      ]
+    }
+  ]
+}

@@ -68,43 +68,126 @@ type Output struct {
 	Extra       map[string]any `yaml:",inline"`
 }
 
-// Request is the declarative transport. It is validated here and executed
-// only by a later fetching step.
+// Request is the declarative transport. It is validated here and executed by
+// the bounded fetch client.
 type Request struct {
 	Mode      string            `yaml:"mode"`
 	Method    string            `yaml:"method"`
 	URL       string            `yaml:"url"`
 	Headers   map[string]string `yaml:"headers"`
 	Auth      *Auth             `yaml:"auth"`
+	RateLimit *RateLimit        `yaml:"rate_limit"`
 	TimeoutMS int               `yaml:"timeout_ms"`
 	MaxBytes  int               `yaml:"max_bytes"`
 	Extra     map[string]any    `yaml:",inline"`
 }
 
-// Auth names a secret source; its value is never in the pack.
-type Auth struct {
-	Type  string         `yaml:"type"`
-	Name  string         `yaml:"name"`
-	Extra map[string]any `yaml:",inline"`
+// RateLimit declares one source's request limit. KeyedRequests replaces
+// Requests when an auth reference is present. A source without a declaration
+// is still paused by a Retry-After response.
+type RateLimit struct {
+	Requests      int            `yaml:"requests"`
+	WindowSeconds int            `yaml:"window_seconds"`
+	KeyedRequests int            `yaml:"keyed_requests"`
+	Extra         map[string]any `yaml:",inline"`
 }
 
+// Auth names a secret source; its value is never in the pack. Required is
+// true when absent, so an auth reference is required unless the pack says
+// otherwise. Header and Scheme describe how the value is sent; the defaults
+// are Authorization and Bearer.
+type Auth struct {
+	Type     string         `yaml:"type"`
+	Name     string         `yaml:"name"`
+	Required *bool          `yaml:"required"`
+	Header   string         `yaml:"header"`
+	Scheme   string         `yaml:"scheme"`
+	Extra    map[string]any `yaml:",inline"`
+}
+
+// RequiredValue reports whether the auth reference must resolve.
+func (a *Auth) RequiredValue() bool { return a == nil || a.Required == nil || *a.Required }
+
 // Extract maps source fields to vocabulary predicates with a bounded JSON
-// Pointer subset.
+// Pointer subset. Nested describes one optional child array in each record;
+// fields with At "nested" are read from that child.
 type Extract struct {
-	RecordPath  string            `yaml:"record_path"`
+	RecordPath      string                    `yaml:"record_path"`
+	EntityKey       string                    `yaml:"entity_key"`
+	Name            string                    `yaml:"name"`
+	Fields          []Field                   `yaml:"fields"`
+	Identifiers     map[string]string         `yaml:"identifiers"`
+	Nested          *Nested                   `yaml:"nested"`
+	AsOf            *AsOf                     `yaml:"as_of"`
+	UpstreamVersion *VersionPath              `yaml:"upstream_version"`
+	IdentifierLists map[string]IdentifierList `yaml:"identifier_lists"`
+	Extra           map[string]any            `yaml:",inline"`
+}
+
+// Nested is a child array under each extracted record. The child key is
+// joined to the parent key so a release entity is unique within its product.
+type Nested struct {
+	Path        string            `yaml:"path"`
 	EntityKey   string            `yaml:"entity_key"`
 	Name        string            `yaml:"name"`
-	Fields      []Field           `yaml:"fields"`
 	Identifiers map[string]string `yaml:"identifiers"`
 	Extra       map[string]any    `yaml:",inline"`
 }
 
-// Field is one predicate extraction rule.
-type Field struct {
-	Predicate string         `yaml:"predicate"`
+// AsOf selects the source assertion time. Scope is "record" (the default,
+// read from the outer record) or "root" (read from the whole payload).
+// Fallback is "fetched_at" when the source does not state a time.
+type AsOf struct {
+	Path     string         `yaml:"path"`
+	Format   string         `yaml:"format"`
+	Scope    string         `yaml:"scope"`
+	Fallback string         `yaml:"fallback"`
+	Extra    map[string]any `yaml:",inline"`
+}
+
+// VersionPath selects one string member for provenance.
+type VersionPath struct {
+	Path  string         `yaml:"path"`
+	Scope string         `yaml:"scope"`
+	Extra map[string]any `yaml:",inline"`
+}
+
+// IdentifierList selects one member of an array of {type,id} style
+// identifier objects.
+type IdentifierList struct {
 	Path      string         `yaml:"path"`
-	Format    string         `yaml:"format"`
+	TypePath  string         `yaml:"type_path"`
+	Type      string         `yaml:"type"`
+	ValuePath string         `yaml:"value_path"`
 	Extra     map[string]any `yaml:",inline"`
+}
+
+// Field is one predicate extraction rule. A field either reads one pointer
+// or evaluates an ordered list of Cases. Optional skips a missing or null
+// value instead of failing the response. Values maps source spellings to
+// vocabulary spellings; Default is used for an unmapped value.
+type Field struct {
+	Predicate string            `yaml:"predicate"`
+	Path      string            `yaml:"path"`
+	Format    string            `yaml:"format"`
+	Optional  bool              `yaml:"optional"`
+	Values    map[string]string `yaml:"values"`
+	Default   string            `yaml:"default"`
+	At        string            `yaml:"at"`
+	ValidFrom string            `yaml:"valid_from"`
+	ValidTo   string            `yaml:"valid_to"`
+	Cases     []Case            `yaml:"cases"`
+	Extra     map[string]any    `yaml:",inline"`
+}
+
+// Case is one ordered condition. An empty Path is the unconditional
+// fallback. Equals compares the JSON scalar at Path; Value is the vocabulary
+// value the case produces.
+type Case struct {
+	Path   string         `yaml:"path"`
+	Equals any            `yaml:"equals"`
+	Value  string         `yaml:"value"`
+	Extra  map[string]any `yaml:",inline"`
 }
 
 // Normalization says how extracted strings are compared. The source value is

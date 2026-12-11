@@ -1,0 +1,8 @@
+{
+  "inputs": {},
+  "method": "GET",
+  "url": "https://endoflife.date/api/v1/products/full",
+  "fetched_at": "2026-12-11T00:00:00Z",
+  "status": 200,
+  "content_type": "application/json"
+}

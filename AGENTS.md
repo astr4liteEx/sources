@@ -31,9 +31,11 @@ step that names it.
 
 ## Working rules
 
-- Step 03.2 defines the pack schema, records, vocabulary and validation. Do
-  not add fetching, providers, built-in sources, storage, matching or
-  assetcheck integration before their plan steps.
+- Step 03.2 defines the pack schema, records, vocabulary and validation.
+  Step 03.3 adds the two built-in packs, bounded HTTPS egress, rate
+  limits/auth references and the `sources fetch` fixture/live surface. Do not
+  add the durable store/cache (03.4), matching (03.5), assetcheck integration
+  (03.6) or a custom pack/import (03.7) before their plan steps.
 - `scripts/check.sh` is CI and must pass. It runs `gofmt`, `go vet`, `go test`,
   a static build, the command smoke tests and ShellCheck when it is installed.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.

@@ -1,0 +1,4 @@
+{"entity_key":"ACME-LEGACY-1","name":"Acme Legacy Chassis","predicate":"support_status","value":"unknown","as_of":"2026-11-05T12:00:00Z","valid_from":"2019-04-01","identifiers":{"product_id":"ACME-LEGACY-1"}}
+{"entity_key":"UAP-AC-IW-PRO","name":"UniFi AC In-Wall Pro","predicate":"support_status","value":"supported","as_of":"2026-11-06T09:00:00Z","valid_from":"2025-01-15","identifiers":{"product_id":"UAP-AC-IW-PRO"}}
+{"entity_key":"WS-C2960X-48FPD-L","name":"Catalyst 2960-X 48 GigE PoE 740W, 2 x 10G SFP+, LAN Base","predicate":"eol_date","value":"2027-10-31","as_of":"2026-11-07T20:12:53Z","valid_from":"2020-10-31","valid_to":"2027-10-31","identifiers":{"product_id":"WS-C2960X-48FPD-L"}}
+{"entity_key":"WS-C2960X-48FPD-L","name":"Catalyst 2960-X 48 GigE PoE 740W, 2 x 10G SFP+, LAN Base","predicate":"support_status","value":"end_of_sale","as_of":"2026-11-07T20:12:53Z","valid_from":"2020-10-31","valid_to":"2027-10-31","identifiers":{"product_id":"WS-C2960X-48FPD-L"}}

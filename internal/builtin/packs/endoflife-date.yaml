@@ -1,0 +1,122 @@
+# Built-in endoflife.date pack. The dataset request carries no inventory
+# query; the API v1 /products/full response is parsed into product releases.
+# The pack is embedded in the binary, gets built-in trust locally and stays
+# disabled until a fetch is explicitly enabled.
+schema_version: 1
+id: endoflife-date
+version: 1.0.0
+name: endoflife.date software lifecycle
+description: Software product and release lifecycle data from the endoflife.date API v1 full products dataset.
+maintainer: tools suite
+license: Upstream terms
+terms_url: https://endoflife.date/docs/api/v1/
+homepage: https://endoflife.date
+tags:
+  - domain:software
+  - predicate:eol
+  - predicate:release
+  - predicate:support
+inputs: []
+outputs:
+  - predicate: release_date
+    entity_kind: release
+    granularity: release
+    description: releaseDate for one endoflife.date release cycle
+  - predicate: eol_date
+    entity_kind: release
+    granularity: release
+    description: eolFrom for one endoflife.date release cycle
+  - predicate: support_status
+    entity_kind: release
+    granularity: release
+    description: endoflife.date isEol/isMaintained mapped to vocabulary version 1
+request:
+  mode: dataset
+  method: GET
+  url: https://endoflife.date/api/v1/products/full
+  headers:
+    Accept: application/json
+  timeout_ms: 30000
+  max_bytes: 33554432
+extract:
+  record_path: /result
+  entity_key: /name
+  name: /label
+  identifiers:
+    product_id: /name
+  identifier_lists:
+    cpe:
+      path: /identifiers
+      type_path: /type
+      type: cpe
+      value_path: /id
+  as_of:
+    path: /generated_at
+    format: datetime
+    scope: root
+    fallback: fetched_at
+  upstream_version:
+    path: /schema_version
+    scope: root
+  nested:
+    path: /releases
+    entity_key: /name
+    name: /label
+    identifiers:
+      release: /name
+      version: /name
+  fields:
+    - predicate: release_date
+      at: nested
+      path: /releaseDate
+      format: date
+      optional: true
+      valid_from: /releaseDate
+    - predicate: eol_date
+      at: nested
+      path: /eolFrom
+      format: date
+      optional: true
+      valid_from: /releaseDate
+      valid_to: /eolFrom
+    - predicate: support_status
+      at: nested
+      cases:
+        - path: /isEol
+          equals: true
+          value: end_of_life
+        - path: /isMaintained
+          equals: true
+          value: supported
+        - path: /isMaintained
+          equals: false
+          value: unsupported
+        - value: unknown
+      valid_from: /releaseDate
+      valid_to: /eolFrom
+normalization:
+  trim_space: true
+  date_format: YYYY-MM-DD
+  version_values: raw
+policy:
+  ttl_seconds: 86400
+  negative_ttl_seconds: 0
+  refresh_seconds: 86400
+  store: snapshot
+  retain_days: 30
+  offline: false
+  on_miss: not-found
+  on_stale: serve-stale-marked
+  failure: keep-old
+  predicates:
+    release_date:
+      refresh_seconds: 604800
+    eol_date:
+      refresh_seconds: 86400
+    support_status:
+      refresh_seconds: 86400
+fixtures:
+  - name: full-dataset
+    request: fixtures/endoflife-date/request.json
+    response: fixtures/endoflife-date/response.json
+    observations: fixtures/endoflife-date/observations.jsonl

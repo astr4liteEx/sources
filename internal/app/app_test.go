@@ -107,7 +107,7 @@ func TestHelp(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
 		}
-		for _, want := range []string{"sources", "version", "--describe", "pack", "validate"} {
+		for _, want := range []string{"sources", "version", "--describe", "pack", "validate", "fetch"} {
 			if !strings.Contains(stdout, want) {
 				t.Fatalf("%v: help does not name %q:\n%s", args, want, stdout)
 			}
@@ -148,6 +148,9 @@ func TestNoNetwork(t *testing.T) {
 		{"validate", "../../testdata/records/valid/all.jsonl"},
 		{"pack", "validate", "../../testdata/packs/valid/acme-lifecycle.yaml"},
 		{"pack", "describe", "../../testdata/packs/valid/acme-lifecycle.yaml"},
+		{"fetch", "--builtin", "eol-network", "--fixture", "exact-and-similar", "--enable"},
+		{"fetch", "--builtin", "endoflife-date", "--fixture", "full-dataset", "--enable"},
+		{"fetch", "--pack", "../../testdata/packs/valid/acme-lifecycle.yaml", "--fixture", "widgetrouter"},
 	} {
 		code, _, stderr := run(t, args...)
 		if code != 0 {

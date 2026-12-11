@@ -202,6 +202,9 @@ func (c *checker) request(r *Request) {
 	if r.Auth != nil {
 		c.auth(r.Auth)
 	}
+	if r.RateLimit != nil {
+		c.rateLimit(r.RateLimit)
+	}
 }
 
 func (c *checker) inputsAndPlaceholders(inputs []Input, r *Request) {
@@ -287,9 +290,37 @@ func (c *checker) auth(a *Auth) {
 			c.add(RuleInvalidValue, "must be a clean file path")
 		}
 	}
+	if a.Header != "" {
+		c.field = "request.auth.header"
+		if !schema.ValidHeaderName(a.Header) {
+			c.add(RuleInvalidValue, "is not a valid HTTP header name")
+		}
+	}
+	if a.Scheme != "" {
+		c.field = "request.auth.scheme"
+		if len(a.Scheme) > 32 || strings.ContainsAny(a.Scheme, "\r\n\x00 ") {
+			c.add(RuleInvalidValue, "must be one short word")
+		}
+	}
 	if schema.SecretText(a.Name) {
 		c.field = "request.auth.name"
 		c.add(RuleSecret, "must name a secret source, not hold a value")
+	}
+}
+
+func (c *checker) rateLimit(r *RateLimit) {
+	c.extras(r.Extra)
+	c.field = "request.rate_limit.requests"
+	if r.Requests < 1 || r.Requests > 10000 {
+		c.add(RuleInvalidValue, "must be between 1 and 10000")
+	}
+	c.field = "request.rate_limit.window_seconds"
+	if r.WindowSeconds < 1 || r.WindowSeconds > 86400 {
+		c.add(RuleInvalidValue, "must be between 1 and 86400 seconds")
+	}
+	c.field = "request.rate_limit.keyed_requests"
+	if r.KeyedRequests < 0 || r.KeyedRequests > 10000 {
+		c.add(RuleInvalidValue, "must be between 1 and 10000 when set")
 	}
 }
 
@@ -307,16 +338,29 @@ func (c *checker) extract(e *Extract, outputs map[string]Output) {
 	if !schema.JSONPointer(e.Name, false) {
 		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
 	}
+	if e.Nested != nil {
+		c.nested(e.Nested)
+	}
+	if e.AsOf != nil {
+		c.asOf(e.AsOf)
+	}
+	if e.UpstreamVersion != nil {
+		c.versionPath(e.UpstreamVersion)
+	}
+	for key, list := range e.IdentifierLists {
+		c.identifierList(key, list)
+	}
 	if len(e.Fields) == 0 {
 		c.field = "extract.fields"
 		c.add(RuleMissingField, "at least one field mapping is required")
 	}
 	seen := map[string]bool{}
+	nestedFields := 0
 	for i, f := range e.Fields {
 		prefix := fmt.Sprintf("extract.fields[%d]", i)
 		c.extras(f.Extra)
 		c.field = prefix + ".predicate"
-		_, ok := outputs[f.Predicate]
+		out, ok := outputs[f.Predicate]
 		if !ok {
 			c.add(RuleUnknownPredicate, "%q is not a declared output", f.Predicate)
 		}
@@ -324,14 +368,63 @@ func (c *checker) extract(e *Extract, outputs map[string]Output) {
 			c.add(RuleDuplicate, "duplicate predicate mapping")
 		}
 		seen[f.Predicate] = true
-		c.field = prefix + ".path"
-		if !schema.JSONPointer(f.Path, false) {
-			c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+		at := f.At
+		if at == "" {
+			at = "record"
 		}
-		c.oneOf(prefix+".format", f.Format, []string{"string", "date", "number", "bool", "version"})
-		if ok {
-			c.checkFormat(prefix+".format", f.Format, f.Predicate)
+		c.field = prefix + ".at"
+		if !schema.Contains([]string{"record", "nested"}, at) {
+			c.add(RuleInvalidValue, "must be record or nested")
 		}
+		if at == "nested" {
+			nestedFields++
+			if e.Nested == nil {
+				c.add(RuleInvalidValue, "needs extract.nested to name the child array")
+			}
+		}
+		if len(f.Cases) > 0 {
+			if f.Optional {
+				c.field = prefix + ".optional"
+				c.add(RuleInvalidValue, "cases always produce a value; optional does not apply")
+			}
+			if f.Path != "" {
+				c.field = prefix + ".path"
+				c.add(RuleInvalidValue, "cases and path are alternatives")
+			}
+			if len(f.Values) > 0 || f.Default != "" {
+				c.field = prefix + ".values"
+				c.add(RuleInvalidValue, "cases and values/default are alternatives")
+			}
+			c.cases(prefix+".cases", f.Cases, f.Predicate, out, ok)
+		} else {
+			c.field = prefix + ".path"
+			if !schema.JSONPointer(f.Path, false) {
+				c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+			}
+			c.oneOf(prefix+".format", f.Format, []string{"string", "date", "number", "bool", "version"})
+			if ok {
+				c.checkFormat(prefix+".format", f.Format, f.Predicate)
+			}
+			if len(f.Values) > 0 || f.Default != "" {
+				c.valueMap(prefix, f, out, ok)
+			}
+		}
+		if f.ValidFrom != "" {
+			c.field = prefix + ".valid_from"
+			if !schema.JSONPointer(f.ValidFrom, false) {
+				c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+			}
+		}
+		if f.ValidTo != "" {
+			c.field = prefix + ".valid_to"
+			if !schema.JSONPointer(f.ValidTo, false) {
+				c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+			}
+		}
+	}
+	if e.Nested != nil && nestedFields == 0 {
+		c.field = "extract.nested"
+		c.warn(RuleInvalidValue, "no field uses at: nested")
 	}
 	for predicate := range outputs {
 		if !seen[predicate] {
@@ -348,6 +441,178 @@ func (c *checker) extract(e *Extract, outputs map[string]Output) {
 			c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
 		}
 	}
+}
+
+func (c *checker) nested(n *Nested) {
+	c.extras(n.Extra)
+	c.field = "extract.nested.path"
+	if !schema.JSONPointer(n.Path, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	c.field = "extract.nested.entity_key"
+	if !schema.JSONPointer(n.EntityKey, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	c.field = "extract.nested.name"
+	if !schema.JSONPointer(n.Name, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	for key, pointer := range n.Identifiers {
+		c.field = "extract.nested.identifiers." + key
+		if !schema.Contains([]string{"cpe", "purl", "product_id", "version", "release"}, key) {
+			c.add(RuleInvalidValue, "unknown identifier class")
+		}
+		if !schema.JSONPointer(pointer, false) {
+			c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+		}
+	}
+}
+
+func (c *checker) asOf(a *AsOf) {
+	c.extras(a.Extra)
+	c.field = "extract.as_of.path"
+	if !schema.JSONPointer(a.Path, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	c.oneOf("extract.as_of.format", a.Format, []string{"date", "datetime"})
+	scope := a.Scope
+	if scope == "" {
+		scope = "record"
+	}
+	c.field = "extract.as_of.scope"
+	if !schema.Contains([]string{"record", "root"}, scope) {
+		c.add(RuleInvalidValue, "must be record or root")
+	}
+	c.field = "extract.as_of.fallback"
+	if a.Fallback != "" && a.Fallback != "fetched_at" {
+		c.add(RuleInvalidValue, "only fetched_at is supported")
+	}
+}
+
+func (c *checker) versionPath(v *VersionPath) {
+	c.extras(v.Extra)
+	c.field = "extract.upstream_version.path"
+	if !schema.JSONPointer(v.Path, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	scope := v.Scope
+	if scope == "" {
+		scope = "root"
+	}
+	c.field = "extract.upstream_version.scope"
+	if !schema.Contains([]string{"record", "root"}, scope) {
+		c.add(RuleInvalidValue, "must be record or root")
+	}
+}
+
+func (c *checker) identifierList(key string, list IdentifierList) {
+	c.extras(list.Extra)
+	c.field = "extract.identifier_lists." + key
+	if !schema.Contains([]string{"cpe", "purl", "product_id", "version", "release"}, key) {
+		c.add(RuleInvalidValue, "unknown identifier class")
+	}
+	c.field = "extract.identifier_lists." + key + ".path"
+	if !schema.JSONPointer(list.Path, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	c.field = "extract.identifier_lists." + key + ".type_path"
+	if !schema.JSONPointer(list.TypePath, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+	c.field = "extract.identifier_lists." + key + ".type"
+	if strings.TrimSpace(list.Type) == "" {
+		c.add(RuleMissingField, "is required")
+	}
+	c.field = "extract.identifier_lists." + key + ".value_path"
+	if !schema.JSONPointer(list.ValuePath, false) {
+		c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+	}
+}
+
+func (c *checker) valueMap(prefix string, f Field, out Output, known bool) {
+	if !known {
+		return
+	}
+	p, ok := schema.PredicateByName(f.Predicate)
+	if !ok {
+		return
+	}
+	switch p.ValueType {
+	case schema.ValueEnum:
+		for source, target := range f.Values {
+			c.field = prefix + ".values." + source
+			if !schema.Contains(p.Values, target) {
+				c.add(RuleInvalidValue, "%q is not one of %s", target, strings.Join(p.Values, ", "))
+			}
+		}
+		if f.Default != "" {
+			c.field = prefix + ".default"
+			if !schema.Contains(p.Values, f.Default) {
+				c.add(RuleInvalidValue, "%q is not one of %s", f.Default, strings.Join(p.Values, ", "))
+			}
+		}
+	case schema.ValueString:
+		for source, target := range f.Values {
+			c.field = prefix + ".values." + source
+			if strings.TrimSpace(target) == "" {
+				c.add(RuleInvalidValue, "must be a non-empty string")
+			}
+		}
+		if f.Default != "" && strings.TrimSpace(f.Default) == "" {
+			c.field = prefix + ".default"
+			c.add(RuleInvalidValue, "must be a non-empty string")
+		}
+	default:
+		c.field = prefix + ".values"
+		c.add(RuleInvalidValue, "values/default are only for string or enum predicates")
+	}
+	_ = out
+}
+
+func (c *checker) cases(prefix string, cases []Case, predicate string, out Output, known bool) {
+	p, ok := schema.PredicateByName(predicate)
+	if known && ok && p.ValueType != schema.ValueEnum && p.ValueType != schema.ValueString {
+		c.field = prefix
+		c.add(RuleInvalidValue, "cases are only for string or enum predicates")
+	}
+	if len(cases) == 0 {
+		c.field = prefix
+		c.add(RuleMissingField, "at least one case is required")
+		return
+	}
+	for i, item := range cases {
+		field := fmt.Sprintf("%s[%d]", prefix, i)
+		c.extras(item.Extra)
+		if item.Path != "" {
+			c.field = field + ".path"
+			if !schema.JSONPointer(item.Path, false) {
+				c.add(RuleInvalidValue, "must be a JSON Pointer beginning with /")
+			}
+			if i == len(cases)-1 {
+				c.field = field + ".path"
+				c.add(RuleInvalidValue, "the last case must be unconditional")
+			}
+		} else if i != len(cases)-1 {
+			c.field = field + ".path"
+			c.add(RuleInvalidValue, "only the last case may be unconditional")
+		}
+		c.field = field + ".value"
+		if strings.TrimSpace(item.Value) == "" {
+			c.add(RuleMissingField, "is required")
+		} else if known && ok {
+			switch p.ValueType {
+			case schema.ValueEnum:
+				if !schema.Contains(p.Values, item.Value) {
+					c.add(RuleInvalidValue, "%q is not one of %s", item.Value, strings.Join(p.Values, ", "))
+				}
+			case schema.ValueString:
+				if strings.TrimSpace(item.Value) == "" {
+					c.add(RuleInvalidValue, "must be a non-empty string")
+				}
+			}
+		}
+	}
+	_ = out
 }
 
 func (c *checker) checkFormat(field, format, predicate string) {
