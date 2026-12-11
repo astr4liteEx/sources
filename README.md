@@ -6,14 +6,15 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.6. It defines the source-pack schema and offline fixture
+This is step 03.7. It defines the source-pack schema and offline fixture
 replay, the source-platform records and fact vocabulary, the two built-in
 packs, a bounded `sources fetch` surface, a local durable store with
 append-only fact history, short-TTL cache, immutable snapshots and
 export/import, canonical subjects, aliases, tiered matching with confidence
-and reasons, review queues and manual overrides, and a local `sources query`
-answer contract for assetcheck. The default check uses no network and there
-is no knowledgebase dependency.
+and reasons, review queues and manual overrides, a local `sources query`
+answer contract for assetcheck, and one hand-written custom pack with the
+complete list/describe/validate/import and trust/security workflow. The
+default check uses no network and there is no knowledgebase dependency.
 
 - Pack format, canonical hashes and fixture replay:
   [docs/packs.md](docs/packs.md)
@@ -27,6 +28,8 @@ is no knowledgebase dependency.
   [docs/matching.md](docs/matching.md)
 - The assetcheck query contract:
   [docs/query.md](docs/query.md)
+- Source list/describe/validate/import, pack authoring, trust and security:
+  [docs/sources.md](docs/sources.md)
 - Machine schemas: [schema/](schema/) with
   [pack.schema.json](schema/pack.schema.json) and
   [vocabulary.json](schema/vocabulary.json)
@@ -63,6 +66,10 @@ sources --version   # the same record
 sources --describe  # one JSON description of the tool
 sources pack validate <file>...  # validate a pack and replay its fixtures
 sources pack describe <file>     # emit the validated source_definition record
+sources pack import <file> [--trust <tier>]  # record a disabled local install
+sources pack list [--source <id>]  # list installed releases
+sources pack show <source-id>      # describe an installed source
+sources pack remove <source-id>    # remove an unused install
 sources validate <file>...       # check packs and records offline
 sources fetch --builtin eol-network --fixture exact-and-similar --enable
 sources fetch --builtin endoflife-date --fixture full-dataset --enable

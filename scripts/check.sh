@@ -34,7 +34,11 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	internal/builtin/packs/fixtures/endoflife-date/response.json \
 	internal/builtin/packs/fixtures/endoflife-date/observations.jsonl \
 	internal/version/version.go docs/packs.md docs/records.md docs/fetching.md \
-	docs/storage.md \
+	docs/storage.md docs/sources.md internal/store/sources.go \
+	testdata/packs/custom/acme-observatory/acme-observatory.yaml \
+	testdata/packs/custom/acme-observatory/request.json \
+	testdata/packs/custom/acme-observatory/response.json \
+	testdata/packs/custom/acme-observatory/observations.jsonl \
 	testdata/golden/fetch-eol-network.jsonl testdata/golden/fetch-endoflife-date.jsonl \
 	schema/pack.schema.json schema/vocabulary.json \
 	schema/sources-source-definition.schema.json schema/sources-source-release.schema.json \
@@ -120,6 +124,21 @@ echo "== smoke"
 "$tmp/sources" pack validate testdata/packs/valid/acme-lifecycle.yaml
 "$tmp/sources" pack describe testdata/packs/valid/acme-lifecycle.yaml | grep -Fq '"kind":"sources-source-definition"'
 "$tmp/sources" validate testdata/packs/valid/acme-lifecycle.yaml
+custom=testdata/packs/custom/acme-observatory/acme-observatory.yaml
+"$tmp/sources" pack validate "$custom"
+"$tmp/sources" pack describe "$custom" | grep -Fq '"id":"acme-observatory"'
+"$tmp/sources" fetch --pack "$custom" --fixture observatory |
+	grep -Fq '"predicate":"support_status"'
+cdata="$tmp/custom"
+"$tmp/sources" pack import "$custom" --data "$cdata" |
+	grep -Fq '"origin":"import"'
+"$tmp/sources" pack list --data "$cdata" | grep -Fq '"source_id":"acme-observatory"'
+"$tmp/sources" pack show acme-observatory --data "$cdata" |
+	grep -Fq '"kind":"sources-source-definition"'
+"$tmp/sources" pack remove acme-observatory --data "$cdata"
+if "$tmp/sources" pack list --data "$cdata" | grep -Fq 'acme-observatory'; then
+	fail "removed pack still listed"
+fi
 "$tmp/sources" validate testdata/records/valid/all.jsonl
 "$tmp/sources" fetch --describe | grep -Fq '"name":"fetch"'
 "$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar --enable |

@@ -1,0 +1,91 @@
+# Hand-written custom source pack for step 03.7. Every name and address is
+# invented; example.test is a reserved documentation name and the fixture is
+# replayed from local files only. This is a declarative pack, not code.
+schema_version: 1
+id: acme-observatory
+version: 2.1.0
+name: Acme Observatory hardware reference
+description: Invented release and end-of-support dates for Acme observatory hardware.
+maintainer: Acme platform team
+license: CC-BY-4.0
+terms_url: https://docs.example.test/acme/observatory/terms
+homepage: https://docs.example.test/acme/observatory
+tags:
+  - domain:hardware
+  - predicate:eol
+inputs:
+  - name: product
+    type: product
+    required: true
+    max_length: 120
+outputs:
+  - {predicate: release_date, entity_kind: product, granularity: product}
+  - {predicate: eol_date, entity_kind: product, granularity: product}
+  - {predicate: support_status, entity_kind: product, granularity: product}
+request:
+  mode: query
+  method: GET
+  url: https://inventory.example.test/acme/observatory?product={product}
+  headers:
+    Accept: application/json
+  auth:
+    type: env
+    name: ACME_OBSERVATORY_TOKEN
+    required: false
+    header: Authorization
+    scheme: Bearer
+  rate_limit:
+    requests: 10
+    window_seconds: 60
+    keyed_requests: 60
+  timeout_ms: 10000
+  max_bytes: 1048576
+extract:
+  record_path: /records
+  entity_key: /sku
+  name: /label
+  identifiers:
+    product_id: /sku
+    cpe: /cpe
+    purl: /purl
+  as_of:
+    path: /generated_at
+    format: datetime
+    scope: root
+  fields:
+    - predicate: release_date
+      path: /released
+      format: date
+    - predicate: eol_date
+      path: /supported_until
+      format: date
+    - predicate: support_status
+      path: /state
+      format: string
+      values:
+        active: supported
+        retired: end_of_life
+      default: unknown
+normalization:
+  case_fold: false
+  trim_space: true
+  date_format: YYYY-MM-DD
+  version_values: raw
+policy:
+  predicates:
+    eol_date:
+      refresh_seconds: 604800
+  ttl_seconds: 900
+  negative_ttl_seconds: 300
+  refresh_seconds: 2592000
+  store: fact
+  retain_days: 90
+  offline: true
+  on_miss: unavailable
+  on_stale: serve-stale-marked
+  failure: keep-old
+fixtures:
+  - name: observatory
+    request: request.json
+    response: response.json
+    observations: observations.jsonl
