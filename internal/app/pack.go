@@ -31,7 +31,7 @@ func packValidateCommand() *cobra.Command {
 		Long: "Validate one or more YAML source packs. Validation covers the declared\n" +
 			"metadata, inputs, outputs, request, extraction, policy and fixtures; each\n" +
 			"fixture request, response and expected observation file is replayed from\n" +
-			"local files only. A path of - reads standard input without fixture replay.",
+			"local files only.",
 		Example: "  sources pack validate testdata/packs/valid/acme-lifecycle.yaml",
 		Annotations: map[string]string{
 			cli.InputAnnotation: "yaml/sources-pack",
@@ -42,10 +42,6 @@ func packValidateCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cli.NewOutput(cmd.OutOrStdout(), cmd.ErrOrStderr(), "sources")
 			for _, path := range args {
-				if path == "-" {
-					out.Warnf("-", "pack.fixture", 0, "standard input has no pack directory; fixture replay is skipped")
-					continue
-				}
 				_, problems := pack.ValidateFile(path)
 				if err := reportPackProblems(out, path, problems); err != nil {
 					return err
