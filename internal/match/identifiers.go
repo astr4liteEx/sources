@@ -3,67 +3,17 @@ package match
 import (
 	"net/url"
 	"strings"
+
+	"github.com/astr4liteEx/chainkit/cpe"
 )
 
-// cpeParts is the identity-relevant part of a CPE 2.2 or 2.3 string.
-type cpeParts struct {
-	Part    string
-	Vendor  string
-	Product string
-	Version string
-}
+// cpeParts is the identity-relevant part of a CPE name. The parse, unescape,
+// lower-case and wildcard rules are chainkit/cpe's; sources only decides how
+// much of a key a match needs.
+type cpeParts = cpe.Name
 
 func parseCPE(raw string) (cpeParts, bool) {
-	raw = strings.TrimSpace(raw)
-	var fields []string
-	switch {
-	case strings.HasPrefix(raw, "cpe:2.3:"):
-		fields = strings.Split(raw, ":")
-		if len(fields) < 4 {
-			return cpeParts{}, false
-		}
-		parts := cpeParts{Part: fields[2], Vendor: fields[3], Product: fields[4]}
-		if len(fields) > 5 {
-			parts.Version = fields[5]
-		}
-		return normalizeCPE(parts), true
-	case strings.HasPrefix(raw, "cpe:/"):
-		fields = strings.Split(strings.TrimPrefix(raw, "cpe:/"), ":")
-		if len(fields) < 3 {
-			return cpeParts{}, false
-		}
-		parts := cpeParts{Part: fields[0], Vendor: fields[1], Product: fields[2]}
-		if len(fields) > 3 {
-			parts.Version = fields[3]
-		}
-		return normalizeCPE(parts), true
-	default:
-		return cpeParts{}, false
-	}
-}
-
-func normalizeCPE(parts cpeParts) cpeParts {
-	parts.Part = cpeValue(parts.Part)
-	parts.Vendor = cpeValue(parts.Vendor)
-	parts.Product = cpeValue(parts.Product)
-	parts.Version = cpeValue(parts.Version)
-	return parts
-}
-
-func cpeValue(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	switch value {
-	case "*", "-":
-		return ""
-	}
-	replacer := strings.NewReplacer(
-		`\%`, "%", `\!`, "!", `\"`, `"`, `\#`, "#", `\$`, "$", `\'`, "'",
-		`\(`, "(", `\)`, ")", `\*`, "*", `\+`, "+", `\,`, ",", `\/`, "/",
-		`\:`, ":", `\;`, ";", `\<`, "<", `\=`, "=", `\>`, ">", `\?`, "?",
-		`\@`, "@", `\[`, "[", `\\`, `\`, `\]`, "]", `\^`, "^", "\\`", "`",
-		`\{`, "{", `\|`, "|", `\}`, "}", `\~`, "~", `\_`, "_", `\-`, "-", `\.`, ".",
-	)
-	return replacer.Replace(value)
+	return cpe.Parse(raw)
 }
 
 // purlParts is the identity-relevant part of a package URL.
