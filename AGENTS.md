@@ -37,8 +37,11 @@ step that names it.
   03.4 adds the local durable store, request cache, snapshots, per-predicate
   policy and versioned export/import. 03.5 adds canonical subjects and
   aliases, tiered matching, review queues, manual decisions and re-evaluation.
-  Do not add assetcheck integration (03.6) or a custom pack (03.7) before
-  their plan steps.
+  03.6 adds the assetcheck query contract. 03.7 adds the hand-written custom
+  pack in `testdata/packs/custom/acme-observatory/`, the local
+  list/describe/validate/import surface and `docs/sources.md`. Do not turn
+  packs into a scraper, DAG or registry, and do not add a process-extension
+  loader before plan 06.
 - `scripts/check.sh` is CI and must pass. It runs `gofmt`, `go vet`, `go test`,
   a static build, the command smoke tests and ShellCheck when it is installed.
 - Do not weaken, skip or delete a test to make a check pass. Fix the code.

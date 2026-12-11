@@ -9,7 +9,9 @@ and source order are not part of the hash.
 
 A pack is checked before any fetch or store step. It cannot assign its own
 trust, enable itself, carry a secret value or execute code. Trust is a local
-`source_release` decision; see [records.md](records.md).
+`source_release` decision; see [sources.md](sources.md) for the install,
+list/describe/validate/import workflow and the trust/security rules, and
+[records.md](records.md) for the record shapes.
 
 ## Example
 
@@ -221,7 +223,10 @@ mistyped claim fails validation. The valid examples are in
 
 The check is `sources pack validate <file>...` or
 `sources validate <file>...`; `sources pack describe <file>` emits the
-validated `sources-source-definition` record with both hashes. 03.2 defines
+validated `sources-source-definition` record with both hashes, and
+`sources pack import <file>` records a disabled local install. 03.2 defines
 the pack and record schema; 03.3 adds the two built-in packs, bounded fetch
 and fixture replay; 03.4 adds the local store, cache, snapshots and bundle
-import/export. Matching is a later step.
+import/export; 03.5 adds matching; 03.6 adds the assetcheck query contract;
+03.7 adds [sources.md](sources.md) with the workflow, the hand-written custom
+pack and the trust/security rules.

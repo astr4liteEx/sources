@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-01T00:00:00Z",
+  "records": [
+    {
+      "sku": "acme-nebula-edge-router",
+      "label": "Nebula Edge Router",
+      "cpe": "cpe:2.3:h:acme:nebula_edge_router:*:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/acme/nebula-edge-router@12.4",
+      "released": "2023-02-14",
+      "supported_until": "2028-02-14",
+      "state": "active"
+    },
+    {
+      "sku": "acme-pulsar-core-switch",
+      "label": "Pulsar Core Switch",
+      "cpe": "cpe:2.3:h:acme:pulsar_core_switch:*:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/acme/pulsar-core-switch@7.2",
+      "released": "2020-09-01",
+      "supported_until": "2026-09-01",
+      "state": "retired"
+    }
+  ]
+}

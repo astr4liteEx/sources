@@ -1,0 +1,5 @@
+{
+  "inputs": {"product": "nebula"},
+  "method": "GET",
+  "url": "https://inventory.example.test/acme/observatory?product=nebula"
+}
