@@ -11,6 +11,7 @@ inputs:
     type: product
 outputs:
   - predicate: release_date
+    entity_kind: release
     granularity: release
 request:
   mode: dataset

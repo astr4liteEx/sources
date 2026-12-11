@@ -64,7 +64,7 @@ func TestVersion(t *testing.T) {
 	if !ok {
 		t.Fatalf("schema_versions = %#v", doc["schema_versions"])
 	}
-	for _, kind := range []string{"version", "command", "problem", "sources-fact", "sources-match", "sources-snapshot"} {
+	for _, kind := range []string{"version", "command", "problem", "sources-fact", "sources-match", "sources-cache-entry", "sources-snapshot", "sources-ingest-run"} {
 		if versions[kind] != float64(1) {
 			t.Errorf("schema_versions[%q] = %v, want 1", kind, versions[kind])
 		}
@@ -107,7 +107,7 @@ func TestHelp(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%v: exit %d, stderr %q", args, code, stderr)
 		}
-		for _, want := range []string{"sources", "version", "--describe"} {
+		for _, want := range []string{"sources", "version", "--describe", "pack", "validate"} {
 			if !strings.Contains(stdout, want) {
 				t.Fatalf("%v: help does not name %q:\n%s", args, want, stdout)
 			}
@@ -146,6 +146,8 @@ func TestNoNetwork(t *testing.T) {
 	for _, args := range [][]string{
 		{"version"}, {"--version"}, {"--describe"}, {"--help"}, {"help"},
 		{"validate", "../../testdata/records/valid/all.jsonl"},
+		{"pack", "validate", "../../testdata/packs/valid/acme-lifecycle.yaml"},
+		{"pack", "describe", "../../testdata/packs/valid/acme-lifecycle.yaml"},
 	} {
 		code, _, stderr := run(t, args...)
 		if code != 0 {

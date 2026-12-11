@@ -112,11 +112,22 @@
           },
           "description": {
             "type": "string"
+          },
+          "entity_kind": {
+            "enum": [
+              "product",
+              "release",
+              "series",
+              "hardware_model",
+              "vulnerability",
+              "dataset_row"
+            ]
           }
         },
         "additionalProperties": true,
         "required": [
           "predicate",
+          "entity_kind",
           "granularity"
         ]
       }
@@ -174,6 +185,14 @@
     "supersedes": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "policy_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     }
   },
   "additionalProperties": true,
@@ -189,6 +208,8 @@
     "license",
     "terms_url",
     "maintainer",
-    "fixtures"
+    "fixtures",
+    "content_hash",
+    "policy_hash"
   ]
 }

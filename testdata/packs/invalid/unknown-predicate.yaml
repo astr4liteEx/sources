@@ -12,6 +12,7 @@ inputs:
     required: true
 outputs:
   - predicate: end_of_life
+    entity_kind: product
     granularity: product
 request:
   mode: query

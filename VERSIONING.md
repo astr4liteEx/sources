@@ -29,3 +29,9 @@ published as [`schema/pack.schema.json`](schema/pack.schema.json) and
 [`schema/vocabulary.json`](schema/vocabulary.json). Adding a predicate or
 changing a pack meaning needs a new version and a compatibility note; do not
 change a published version in place.
+
+A pack's canonical form is deterministic JSON of the complete parsed document,
+including `x-*` members. Its content hash is `sha256:` plus the digest of those
+bytes; its policy hash covers only the `policy` member. Hash algorithm or
+canonicalization changes are a packaging change and need a compatibility note,
+because an installed release and its cache keys are identified by them.

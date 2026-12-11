@@ -66,3 +66,47 @@ func TestValidateCommandUsageAndDescribe(t *testing.T) {
 		t.Fatalf("describe = %v", doc)
 	}
 }
+
+func TestPackCommands(t *testing.T) {
+	valid := fixture("packs", "valid", "acme-lifecycle.yaml")
+	code, stdout, stderr := run(t, "pack", "validate", valid)
+	if code != 0 || stdout != "" || stderr != "" {
+		t.Fatalf("pack validate: exit %d stdout %q stderr %q", code, stdout, stderr)
+	}
+
+	code, stdout, stderr = run(t, "pack", "describe", valid)
+	if code != 0 {
+		t.Fatalf("pack describe: exit %d stderr %q", code, stderr)
+	}
+	docs := documents(t, stdout)
+	if len(docs) != 1 || docs[0]["kind"] != "sources-source-definition" {
+		t.Fatalf("describe = %v", docs)
+	}
+	if !strings.HasPrefix(docs[0]["content_hash"].(string), "sha256:") ||
+		!strings.HasPrefix(docs[0]["policy_hash"].(string), "sha256:") {
+		t.Fatalf("hashes = %v", docs[0])
+	}
+
+	code, stdout, _ = run(t, "pack", "validate", fixture("packs", "invalid", "secret-fixture.yaml"))
+	if code != 1 || !strings.Contains(stdout, `"rule":"pack.secret"`) {
+		t.Fatalf("secret fixture: exit %d stdout %q", code, stdout)
+	}
+
+	code, stdout, _ = run(t, "pack", "validate", fixture("packs", "invalid", "duplicate-key.yaml"))
+	if code != 1 || !strings.Contains(stdout, `"rule":"pack.parse"`) {
+		t.Fatalf("duplicate key: exit %d stdout %q", code, stdout)
+	}
+}
+
+func TestPackCommandDescribe(t *testing.T) {
+	for _, args := range [][]string{{"pack", "--describe"}, {"pack", "validate", "--describe"}, {"pack", "describe", "--describe"}} {
+		code, stdout, stderr := run(t, args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d stderr %q", args, code, stderr)
+		}
+		docs := documents(t, stdout)
+		if len(docs) != 1 || docs[0]["kind"] != "command" {
+			t.Fatalf("%v: %v", args, docs)
+		}
+	}
+}

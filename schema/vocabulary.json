@@ -10,7 +10,8 @@
         "release",
         "version"
       ],
-      "description": "The date the source says the product or release reaches end of life."
+      "description": "The date the source says the product or release reaches end of life.",
+      "unit": "date"
     },
     {
       "name": "support_status",
@@ -29,7 +30,8 @@
         "release",
         "version"
       ],
-      "description": "The source's support state, kept as the source states it."
+      "description": "The source's support state, kept as the source states it.",
+      "unit": "status"
     },
     {
       "name": "release_date",
@@ -39,7 +41,8 @@
         "release",
         "version"
       ],
-      "description": "The date the source says a release became available."
+      "description": "The date the source says a release became available.",
+      "unit": "date"
     },
     {
       "name": "cve",
@@ -48,7 +51,8 @@
         "release",
         "version"
       ],
-      "description": "A CVE identifier associated with the source entity or release."
+      "description": "A CVE identifier associated with the source entity or release.",
+      "unit": "identifier"
     },
     {
       "name": "affected_range",
@@ -57,7 +61,8 @@
         "release",
         "version"
       ],
-      "description": "The source's affected version range, kept as source text."
+      "description": "The source's affected version range, kept as source text.",
+      "unit": "version-range"
     },
     {
       "name": "fixed_version",
@@ -66,7 +71,8 @@
         "release",
         "version"
       ],
-      "description": "The first version the source says fixes the issue."
+      "description": "The first version the source says fixes the issue.",
+      "unit": "version"
     },
     {
       "name": "severity",
@@ -83,7 +89,8 @@
         "release",
         "version"
       ],
-      "description": "The source's severity for a vulnerability claim."
+      "description": "The source's severity for a vulnerability claim.",
+      "unit": "severity"
     },
     {
       "name": "kev",
@@ -92,7 +99,8 @@
         "release",
         "version"
       ],
-      "description": "Whether the source lists the vulnerability as known exploited."
+      "description": "Whether the source lists the vulnerability as known exploited.",
+      "unit": "boolean"
     },
     {
       "name": "epss",

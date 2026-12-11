@@ -16,7 +16,9 @@ chainkit's shared kinds or another tool's records:
 | fact | `sources-fact` |
 | match | `sources-match` |
 | conflict | `sources-conflict` |
+| cache_entry | `sources-cache-entry` |
 | snapshot | `sources-snapshot` |
+| ingest_run | `sources-ingest-run` |
 
 Each published schema is `schema/<kind>.schema.json`; the fact vocabulary is
 [schema/vocabulary.json](../schema/vocabulary.json). All are schema version 1.
@@ -46,17 +48,17 @@ rejects other unknown members so a typo does not become silent data.
 
 ## Fact vocabulary, version 1
 
-| Predicate | Value | Granularity | Notes |
-| --- | --- | --- | --- |
-| `eol_date` | date | family, product, release, version | Source's end-of-life date. |
-| `support_status` | enum | family, product, release, version | `supported`, `unsupported`, `announced`, `end_of_sale`, `end_of_life`, `unknown`. |
-| `release_date` | date | product, release, version | Source's release date. |
-| `cve` | string | release, version | CVE identifier. |
-| `affected_range` | string | release, version | Kept as source text; not a local version comparison. |
-| `fixed_version` | string | release, version | First source-stated fixed version. |
-| `severity` | enum | release, version | `none`, `low`, `medium`, `high`, `critical`, `unknown`. |
-| `kev` | bool | release, version | Known exploited per the source. |
-| `epss` | number | release, version | 0 to 1; unit `probability`. |
+| Predicate | Value | Unit | Granularity | Notes |
+| --- | --- | --- | --- | --- |
+| `eol_date` | date | `date` | family, product, release, version | Source's end-of-life date. |
+| `support_status` | enum | `status` | family, product, release, version | `supported`, `unsupported`, `announced`, `end_of_sale`, `end_of_life`, `unknown`. |
+| `release_date` | date | `date` | product, release, version | Source's release date. |
+| `cve` | string | `identifier` | release, version | CVE identifier. |
+| `affected_range` | string | `version-range` | release, version | Kept as source text; not a local version comparison. |
+| `fixed_version` | string | `version` | release, version | First source-stated fixed version. |
+| `severity` | enum | `severity` | release, version | `none`, `low`, `medium`, `high`, `critical`, `unknown`. |
+| `kev` | bool | `boolean` | release, version | Known exploited per the source. |
+| `epss` | number | `probability` | release, version | 0 to 1. |
 
 The high-stakes predicates (`eol_date`, `support_status`, the CVE family,
 `severity`, `kev`, `epss`) need a confirmed or exact match before a subject
@@ -89,12 +91,14 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
 ## Record shapes
 
 - **source_definition** — `id`, stable `source_id`, name, description,
-  version, mode, tags, inputs, outputs, license, terms URL, maintainer and
-  fixtures. A definition is versioned; a correction is a new record.
+  version, mode, tags, inputs, outputs, license, terms URL, maintainer,
+  content/policy hashes and fixtures. A definition is versioned; a correction
+  is a new record.
 - **source_release** — one installed definition: `definition_id`, pack schema
   version, pack version, content hash, `installed_at`, `origin`, `trust`,
-  explicit `enabled` and the policy. A non-built-in origin cannot claim
-  `built-in` trust. Importing does not enable a source.
+  explicit `enabled` and the policy, including per-predicate overrides. A
+  non-built-in origin cannot claim `built-in` trust. Importing does not enable
+  a source.
 - **source_entity** — the source's own product/release/series/model/
   vulnerability/dataset-row identity, with an optional CPE, PURL or product ID.
 - **subject / subject_alias** — inventory identity facets supplied by
@@ -104,7 +108,8 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   URL/method/status/params, fetch time, content type, byte count, SHA-256 and
   optional blob reference. No headers or credentials.
 - **observation** — one normalized claim before a subject match: source entity,
-  predicate/value/unit, `as_of`, validity, confidence and provenance.
+  predicate/value, the predicate's fixed unit, `as_of`, validity, confidence
+  and provenance.
 - **fact** — an observation linked to a subject through a match. The
   provenance must name the raw observation, and a high-stakes fact must have a
   confirmed or exact match. Status is `current`, `superseded`, `disputed`,
@@ -114,9 +119,18 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   optional re-evaluation key.
 - **conflict** — two or more fact IDs for one subject and predicate, with
   severity and status. A resolution is a new record with actor and time.
+- **cache_entry** — a disposable request-cache entry: a key of source release,
+  declared query values, request digest and policy hash; status
+  `fresh`/`stale`/`negative`; fetch/expiry times; optional response digest,
+  blob reference, validators and hit count. The key never contains a subject,
+  asset, hostname, path or report identifier.
 - **snapshot** — an immutable dataset at one `as_of`: dataset version,
   generated/fetched times, payload digest, row count, coverage, status and
   optional retention. A snapshot is not a fact.
+- **ingest_run** — one refresh transaction: start/end, request and byte
+  counts, parse errors, observation count, new and previous snapshot IDs and
+  status `committed`/`failed`/`partial`. A failed run commits nothing and
+  names no new snapshot.
 
 ## Append-only and supersedes
 
@@ -146,13 +160,16 @@ unpinned snapshot but never rewrites it.
 ## Validating
 
 ```sh
+sources pack validate testdata/packs/valid/acme-lifecycle.yaml
+sources pack describe testdata/packs/valid/acme-lifecycle.yaml
 sources validate testdata/packs/valid/acme-lifecycle.yaml
 sources validate testdata/records/valid/all.jsonl
 sources validate - < records.jsonl
 ```
 
-The command detects packs by `.yaml`/`.yml` and records by `.jsonl` or a
-top-level `kind`. It emits chainkit `problem` records on stdout and
+`pack validate` replays fixtures; `pack describe` additionally emits one
+`sources-source-definition` record. `validate` detects packs by `.yaml`/`.yml`
+and records by `.jsonl` or a top-level `kind`. It emits chainkit `problem` records on stdout and
 `<path>:<line>: <message>` on stderr. Exit 0 means no errors (warnings are
 allowed), 1 means at least one error, 2 is a usage error and 3 means the output
 could not be written or the tool could not run. It does not fetch, store or
@@ -160,5 +177,6 @@ change anything.
 
 Valid examples are in `testdata/records/valid/`; invalid cases cover a bad
 predicate value, CVE, trust tier, status, match reason, subject field, time,
-secret URL, duplicate ID, wrong reference and a high-stakes fact with a fuzzy
-match.
+secret URL, duplicate ID, wrong reference, a high-stakes fact with a fuzzy
+match, a cache entry with an inconsistent negative flag and a failed ingest
+that names a new snapshot.

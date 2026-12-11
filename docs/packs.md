@@ -1,9 +1,11 @@
 # Source packs
 
-A source pack is declarative data, not code. YAML is the authoring form; a
-canonical JSON form or hash can be installed later. Pack schema version **1**
-lives in [schema/pack.schema.json](../schema/pack.schema.json). The validator
-reads YAML and also accepts a JSON object, because YAML 1.2 is a superset.
+A source pack is declarative data, not code. YAML is the authoring form; the
+validator also accepts a JSON object, because YAML 1.2 is a superset. Pack
+schema version **1** lives in
+[schema/pack.schema.json](../schema/pack.schema.json). The canonical JSON form
+and its content/policy hashes are computed by the validator; the YAML comments
+and source order are not part of the hash.
 
 A pack is checked before any fetch or store step. It cannot assign its own
 trust, enable itself, carry a secret value or execute code. Trust is a local
@@ -27,7 +29,7 @@ tags: [domain:hardware, predicate:eol]
 inputs:
   - {name: product, type: product, required: true, max_length: 120}
 outputs:
-  - {predicate: eol_date, granularity: product}
+  - {predicate: eol_date, entity_kind: product, granularity: product}
 request:
   mode: query
   method: GET
@@ -37,11 +39,18 @@ request:
   max_bytes: 1048576
 extract:
   record_path: /items
-  entity_key: /name
+  entity_key: /id
   name: /name
   fields:
     - {predicate: eol_date, path: /eol, format: date}
+normalization:
+  case_fold: false
+  trim_space: true
+  date_format: YYYY-MM-DD
+  version_values: raw
 policy:
+  predicates:
+    eol_date: {refresh_seconds: 604800}
   ttl_seconds: 900
   negative_ttl_seconds: 300
   refresh_seconds: 2592000
@@ -67,15 +76,28 @@ offline and is not fetched.
 | --- | --- |
 | Metadata | `schema_version`, `id`, `version`, `name`, `description`, `maintainer`, `license`, `terms_url`, optional `homepage`, `tags`. The terms URL is required so a pack has an attribution and permission anchor. |
 | `inputs` | Declared input classes only: `product`, `model`, `cpe`, `purl`, `version`, `edition`, `vendor`, `release`, with `name`, `type`, `required`, optional `max_length` (1-512) and `pattern`. Asset IDs, hostnames, paths and free text are not input classes. |
-| `outputs` | One vocabulary predicate per entry plus a `granularity` (`family`, `product`, `release`, `version`). A pack cannot invent a predicate or a value shape. |
+| `outputs` | One vocabulary predicate per entry plus an `entity_kind` (`product`, `release`, `series`, `hardware_model`, `vulnerability`, `dataset_row`) and a `granularity` (`family`, `product`, `release`, `version`). A pack cannot invent a predicate or a value shape. |
 | `request` | `mode` (`query` or `dataset`), `method` (GET only in v1), HTTPS `url`, optional static `headers`, optional `auth` reference, `timeout_ms` (100-600000) and `max_bytes` (1 KiB-64 MiB). Query mode needs declared `{input}` placeholders; dataset mode takes none. |
 | `extract` | A bounded JSON Pointer subset: `record_path`, `entity_key`, `name`, one `field` per declared output (`string`, `date`, `number`, `bool` or `version`) and optional identifiers (`cpe`, `purl`, `product_id`, `version`, `release`). No loops, expressions, eval or shell. |
-| `policy` | Per-source `ttl_seconds`, `negative_ttl_seconds`, `refresh_seconds`, `store` (`fact`, `snapshot`, `cache-only`), `retain_days`, `offline`, `on_miss`, `on_stale` and `failure`. |
-| `fixtures` | At least one offline self-test: `name`, `request`, `response`, `observations`, all clean relative paths inside the pack bundle. 03.2 validates the structure; 03.3 replays the fixtures. |
+| `normalization` | Optional `case_fold`, `trim_space`, `date_format` (`YYYY-MM-DD`) and `version_values` (`raw`). It changes the normalized claim and source key only; the raw observation keeps the source text. |
+| `policy` | Per-source `ttl_seconds`, `negative_ttl_seconds`, `refresh_seconds`, `store` (`fact`, `snapshot`, `cache-only`), `retain_days`, `offline`, `on_miss`, `on_stale` and `failure`, plus a `predicates` map that overrides any of those fields for one declared predicate. |
+| `fixtures` | At least one offline self-test: `name`, `request`, `response`, `observations`, all clean relative paths inside the pack bundle. `sources pack validate` and `sources validate` replay every case from local files; no network is used. |
 
 Unknown top-level or nested members are rejected. Members beginning `x-` are
-preserved as extension data and otherwise ignored. `trust` and `enabled` are
-rejected with a specific message: a pack cannot promote or enable itself.
+preserved in the canonical form and content hash and otherwise ignored.
+`trust` and `enabled` are rejected with a specific message: a pack cannot
+promote or enable itself.
+
+## Canonical form and hashes
+
+The canonical form is deterministic JSON of the complete parsed document:
+object members sorted, compact, UTF-8, no comments or anchors. It includes
+every `x-*` member, so an extension change changes the content hash. The
+content hash is `sha256:` plus the hex digest of those bytes; the policy hash
+is the same digest over the canonical `policy` member. A `source_release`
+records the content hash, and a cache key records the policy hash. The YAML
+file itself is the authoring input; the canonical form is what an install or
+export compares.
 
 ## Secrets
 
@@ -108,6 +130,29 @@ declared byte and time limits; those checks are not claimed by 03.2.
   [schema/vocabulary.json](../schema/vocabulary.json) and `internal/schema`.
   A pack may use only the predicates in the version it targets.
 
-The check is `sources validate <file>...`; see [records.md](records.md). 03.2
-does not fetch, parse a response, cache, store, match or import a pack, and it
-does not add built-in sources.
+## Fixture files
+
+A fixture request is one JSON object:
+
+```json
+{"inputs": {"product": "widgetrouter"}, "method": "GET",
+ "url": "https://docs.example.test/acme/lifecycle?product=widgetrouter"}
+```
+
+The response is the source's JSON payload. The observations file is JSON Lines
+of normalized claims:
+
+```json
+{"entity_key":"widgetrouter","name":"WidgetRouter","predicate":"eol_date","value":"2027-06-30"}
+```
+
+Replay checks the rendered URL, every declared input, every field/format, the
+vocabulary value, and the exact sorted claim set. A missing, extra or
+mistyped claim fails validation. The valid examples are in
+[testdata/packs/valid/](../testdata/packs/valid/).
+
+The check is `sources pack validate <file>...` or
+`sources validate <file>...`; `sources pack describe <file>` emits the
+validated `sources-source-definition` record with both hashes. 03.2 does not
+fetch, cache, store, match or import a pack, and it does not add built-in
+sources.

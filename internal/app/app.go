@@ -29,6 +29,7 @@ func NewTool() *cli.Tool {
 		Version: version.Version,
 		Commands: []*cobra.Command{
 			validateCommand(),
+			packCommand(),
 		},
 		Globals: func(cmd *cobra.Command) {
 			// cli handles --describe before cobra; the flag makes it visible

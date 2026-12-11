@@ -19,8 +19,10 @@ inputs:
     max_length: 120
 outputs:
   - predicate: eol_date
+    entity_kind: product
     granularity: product
   - predicate: support_status
+    entity_kind: product
     granularity: product
 request:
   mode: query
@@ -35,7 +37,7 @@ request:
   max_bytes: 1048576
 extract:
   record_path: /items
-  entity_key: /name
+  entity_key: /id
   name: /name
   fields:
     - predicate: eol_date
@@ -48,7 +50,15 @@ extract:
     cpe: /cpe
     purl: /purl
     product_id: /id
+normalization:
+  case_fold: false
+  trim_space: true
+  date_format: YYYY-MM-DD
+  version_values: raw
 policy:
+  predicates:
+    eol_date:
+      refresh_seconds: 604800
   ttl_seconds: 900
   negative_ttl_seconds: 300
   refresh_seconds: 2592000

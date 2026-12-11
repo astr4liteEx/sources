@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/astr4liteEx/sources/internal/jsonx"
 	"github.com/astr4liteEx/sources/internal/schema"
 )
 
@@ -31,9 +34,16 @@ type Pack struct {
 	Outputs       []Output       `yaml:"outputs"`
 	Request       Request        `yaml:"request"`
 	Extract       Extract        `yaml:"extract"`
+	Normalization Normalization  `yaml:"normalization"`
 	Policy        Policy         `yaml:"policy"`
 	Fixtures      []Fixture      `yaml:"fixtures"`
 	Extra         map[string]any `yaml:",inline"`
+
+	// ContentHash and PolicyHash are computed from the parsed document, not
+	// authored. The content hash covers every member including x-* extension
+	// data; the policy hash covers only the policy section.
+	ContentHash string `yaml:"-"`
+	PolicyHash  string `yaml:"-"`
 }
 
 // Input is one declared query input.
@@ -47,9 +57,11 @@ type Input struct {
 	Extra       map[string]any `yaml:",inline"`
 }
 
-// Output is one predicate a pack may produce at one granularity.
+// Output is one predicate a pack may produce at one entity kind and
+// granularity.
 type Output struct {
 	Predicate   string         `yaml:"predicate"`
+	EntityKind  string         `yaml:"entity_kind"`
 	Granularity string         `yaml:"granularity"`
 	Unit        string         `yaml:"unit"`
 	Description string         `yaml:"description"`
@@ -95,17 +107,44 @@ type Field struct {
 	Extra     map[string]any `yaml:",inline"`
 }
 
+// Normalization says how extracted strings are compared. The source value is
+// still kept in the raw observation; these flags affect the normalized claim
+// and source entity key only. Empty date_format/version_values mean the
+// documented defaults, YYYY-MM-DD and raw.
+type Normalization struct {
+	CaseFold      bool           `yaml:"case_fold"`
+	TrimSpace     bool           `yaml:"trim_space"`
+	DateFormat    string         `yaml:"date_format"`
+	VersionValues string         `yaml:"version_values"`
+	Extra         map[string]any `yaml:",inline"`
+}
+
 // Policy is the per-source cache, durable-store and failure policy.
 type Policy struct {
-	TTLSeconds         int            `yaml:"ttl_seconds"`
-	NegativeTTLSeconds int            `yaml:"negative_ttl_seconds"`
-	RefreshSeconds     int            `yaml:"refresh_seconds"`
-	Store              string         `yaml:"store"`
-	RetainDays         int            `yaml:"retain_days"`
+	TTLSeconds         int                        `yaml:"ttl_seconds"`
+	NegativeTTLSeconds int                        `yaml:"negative_ttl_seconds"`
+	RefreshSeconds     int                        `yaml:"refresh_seconds"`
+	Store              string                     `yaml:"store"`
+	RetainDays         int                        `yaml:"retain_days"`
+	Offline            *bool                      `yaml:"offline"`
+	OnMiss             string                     `yaml:"on_miss"`
+	OnStale            string                     `yaml:"on_stale"`
+	Failure            string                     `yaml:"failure"`
+	Predicates         map[string]PredicatePolicy `yaml:"predicates"`
+	Extra              map[string]any             `yaml:",inline"`
+}
+
+// PredicatePolicy overrides one policy field for one declared predicate.
+type PredicatePolicy struct {
+	TTLSeconds         *int           `yaml:"ttl_seconds"`
+	NegativeTTLSeconds *int           `yaml:"negative_ttl_seconds"`
+	RefreshSeconds     *int           `yaml:"refresh_seconds"`
+	Store              *string        `yaml:"store"`
+	RetainDays         *int           `yaml:"retain_days"`
 	Offline            *bool          `yaml:"offline"`
-	OnMiss             string         `yaml:"on_miss"`
-	OnStale            string         `yaml:"on_stale"`
-	Failure            string         `yaml:"failure"`
+	OnMiss             *string        `yaml:"on_miss"`
+	OnStale            *string        `yaml:"on_stale"`
+	Failure            *string        `yaml:"failure"`
 	Extra              map[string]any `yaml:",inline"`
 }
 
@@ -164,8 +203,8 @@ const (
 	RuleFixture          = "pack.fixture"
 )
 
-// Validate parses and checks one pack. The returned Pack is nil when parsing
-// fails.
+// Validate parses and checks one pack's structure. The returned Pack is nil
+// when parsing fails. Use ValidateFile to also replay its fixtures.
 func Validate(data []byte) (*Pack, []Problem) {
 	if len(data) > schema.MaxPackBytes {
 		return nil, []Problem{{Field: "", Rule: RuleInvalidValue, Level: LevelError, Message: fmt.Sprintf("pack is larger than %d bytes", schema.MaxPackBytes)}}
@@ -177,5 +216,66 @@ func Validate(data []byte) (*Pack, []Problem) {
 	if err != nil {
 		return nil, []Problem{{Field: "", Rule: RuleParse, Level: LevelError, Message: err.Error()}}
 	}
+	if content, policy, err := Hashes(data); err != nil {
+		return p, []Problem{{Field: "", Rule: RuleParse, Level: LevelError, Message: err.Error()}}
+	} else {
+		p.ContentHash, p.PolicyHash = content, policy
+	}
 	return p, p.Validate()
+}
+
+// ValidateFile reads one pack file, validates its structure and replays every
+// declared fixture with local files only. It never opens a network connection.
+func ValidateFile(path string) (*Pack, []Problem) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, []Problem{{Field: "", Rule: RuleParse, Level: LevelError, Message: err.Error()}}
+	}
+	p, problems := Validate(data)
+	if p == nil {
+		return nil, problems
+	}
+	for _, problem := range problems {
+		if problem.Level == LevelError {
+			return p, problems
+		}
+	}
+	return p, append(problems, Replay(p, filepath.Dir(path))...)
+}
+
+// Canonical returns the deterministic JSON form of the complete YAML
+// document. It preserves x-* extension members and rejects a document that is
+// not a single mapping.
+func Canonical(data []byte) ([]byte, error) {
+	var raw any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	object, ok := raw.(map[string]any)
+	if !ok {
+		return nil, errors.New("a pack document must be a YAML mapping")
+	}
+	return jsonx.Marshal(object)
+}
+
+// Hashes returns the content and policy hashes of the canonical form.
+func Hashes(data []byte) (content, policy string, err error) {
+	canonical, err := Canonical(data)
+	if err != nil {
+		return "", "", err
+	}
+	content = jsonx.HashBytes(canonical)
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return "", "", err
+	}
+	policyRaw, ok := raw["policy"]
+	if !ok {
+		policyRaw = nil
+	}
+	policyBytes, err := jsonx.Marshal(policyRaw)
+	if err != nil {
+		return "", "", err
+	}
+	return content, jsonx.HashBytes(policyBytes), nil
 }

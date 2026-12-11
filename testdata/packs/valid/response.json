@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "name": "WidgetRouter",
+      "id": "widgetrouter",
+      "cpe": "cpe:2.3:h:acme:widgetrouter:*:*:*:*:*:*:*:*",
+      "purl": "pkg:generic/widgetrouter@1.0",
+      "eol": "2027-06-30",
+      "status": "end_of_life"
+    }
+  ]
+}

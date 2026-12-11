@@ -28,7 +28,7 @@ func TestValidPack(t *testing.T) {
 
 func TestValidRecords(t *testing.T) {
 	result := Check("all.jsonl", read(t, "testdata", "records", "valid", "all.jsonl"))
-	if result.Packs != 0 || result.Records != 11 {
+	if result.Packs != 0 || result.Records != 13 {
 		t.Fatalf("counts = %+v", result)
 	}
 	if len(result.Problems) != 0 {
@@ -51,7 +51,7 @@ func TestInvalidFixtures(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				result := Check(filepath.Base(path), data)
+				result := Check(path, data)
 				errors := 0
 				for _, p := range result.Problems {
 					if p.Level == "error" {

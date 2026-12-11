@@ -14,7 +14,8 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	cmd/sources/main.go internal/app/app.go internal/app/validate.go \
 	internal/schema/schema.go internal/schema/check.go \
 	internal/records/records.go internal/records/validate.go internal/records/stream.go \
-	internal/pack/pack.go internal/pack/validate.go internal/validate/validate.go \
+	internal/pack/pack.go internal/pack/validate.go internal/pack/replay.go \
+	internal/jsonx/jsonx.go internal/validate/validate.go \
 	internal/version/version.go docs/packs.md docs/records.md \
 	schema/pack.schema.json schema/vocabulary.json \
 	schema/sources-source-definition.schema.json schema/sources-source-release.schema.json \
@@ -22,8 +23,11 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	schema/sources-subject-alias.schema.json schema/sources-raw-observation.schema.json \
 	schema/sources-observation.schema.json schema/sources-fact.schema.json \
 	schema/sources-match.schema.json schema/sources-conflict.schema.json \
-	schema/sources-snapshot.schema.json \
-	testdata/packs/valid/acme-lifecycle.yaml testdata/records/valid/all.jsonl \
+	schema/sources-cache-entry.schema.json schema/sources-snapshot.schema.json \
+	schema/sources-ingest-run.schema.json \
+	testdata/packs/valid/acme-lifecycle.yaml testdata/packs/valid/request.json \
+	testdata/packs/valid/response.json testdata/packs/valid/observations.jsonl \
+	testdata/records/valid/all.jsonl \
 	scripts/check.sh; do
 	[ -s "$file" ] || fail "missing or empty $file"
 done
@@ -50,6 +54,13 @@ for path in pages:
         if target.startswith("<") and target.endswith(">"):
             target = target[1:-1]
         resolved = (path.parent / target).resolve()
+        # A suite-level link such as ../AGENTS.md exists in the main
+        # checkout but not in a step worktree; do not fail on a target that
+        # leaves this repository's root.
+        try:
+            resolved.relative_to(root.resolve())
+        except ValueError:
+            continue
         if not resolved.exists():
             problems.append(f"{path}: missing link target {target}")
         linked.add(resolved)
@@ -86,10 +97,15 @@ echo "== smoke"
 "$tmp/sources" --describe | grep -Fq '"summary"'
 "$tmp/sources" --help >/dev/null
 "$tmp/sources" help >/dev/null
+"$tmp/sources" pack validate testdata/packs/valid/acme-lifecycle.yaml
+"$tmp/sources" pack describe testdata/packs/valid/acme-lifecycle.yaml | grep -Fq '"kind":"sources-source-definition"'
 "$tmp/sources" validate testdata/packs/valid/acme-lifecycle.yaml
 "$tmp/sources" validate testdata/records/valid/all.jsonl
-if "$tmp/sources" validate testdata/packs/invalid/trust-self-promotion.yaml >/dev/null 2>&1; then
+if "$tmp/sources" pack validate testdata/packs/invalid/trust-self-promotion.yaml >/dev/null 2>&1; then
 	fail "invalid pack passed validation"
+fi
+if "$tmp/sources" pack validate testdata/packs/invalid/secret-fixture.yaml >/dev/null 2>&1; then
+	fail "secret fixture pack passed validation"
 fi
 
 if command -v shellcheck >/dev/null 2>&1; then

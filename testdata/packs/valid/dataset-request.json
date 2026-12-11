@@ -1,0 +1,5 @@
+{
+  "inputs": {},
+  "method": "GET",
+  "url": "https://docs.example.test/acme/dataset.json"
+}

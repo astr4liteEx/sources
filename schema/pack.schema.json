@@ -120,6 +120,16 @@
           },
           "description": {
             "type": "string"
+          },
+          "entity_kind": {
+            "enum": [
+              "product",
+              "release",
+              "series",
+              "hardware_model",
+              "vulnerability",
+              "dataset_row"
+            ]
           }
         },
         "patternProperties": {
@@ -128,6 +138,7 @@
         "additionalProperties": false,
         "required": [
           "predicate",
+          "entity_kind",
           "granularity"
         ]
       }
@@ -318,6 +329,65 @@
             "empty",
             "fail-run"
           ]
+        },
+        "predicates": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "ttl_seconds": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "negative_ttl_seconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "refresh_seconds": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "store": {
+                "enum": [
+                  "fact",
+                  "snapshot",
+                  "cache-only"
+                ]
+              },
+              "retain_days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "offline": {
+                "type": "boolean"
+              },
+              "on_miss": {
+                "enum": [
+                  "unavailable",
+                  "not-found",
+                  "stale"
+                ]
+              },
+              "on_stale": {
+                "enum": [
+                  "serve-stale-marked",
+                  "error",
+                  "refresh"
+                ]
+              },
+              "failure": {
+                "enum": [
+                  "keep-old",
+                  "empty",
+                  "fail-run"
+                ]
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
         }
       },
       "patternProperties": {
@@ -370,6 +440,27 @@
           "observations"
         ]
       }
+    },
+    "normalization": {
+      "type": "object",
+      "properties": {
+        "case_fold": {
+          "type": "boolean"
+        },
+        "trim_space": {
+          "type": "boolean"
+        },
+        "date_format": {
+          "const": "YYYY-MM-DD"
+        },
+        "version_values": {
+          "const": "raw"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
     }
   },
   "patternProperties": {
