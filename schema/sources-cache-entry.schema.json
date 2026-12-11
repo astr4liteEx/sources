@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-cache-entry.schema.json",
+  "title": "sources-cache-entry record",
+  "description": "Disposable request-cache entry. The key carries no subject, asset, hostname or report identifier. See docs/records.md.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "sources-cache-entry"},
+    "schema_version": {"type": "integer", "const": 1},
+    "key": {
+      "type": "object",
+      "properties": {
+        "source_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+        "source_release_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+        "query": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "maxLength": 512}
+        },
+        "request_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "policy_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false,
+      "required": ["source_id", "source_release_id", "query", "request_sha256", "policy_hash"]
+    },
+    "status": {"enum": ["fresh", "stale", "negative"]},
+    "negative": {"type": "boolean"},
+    "response_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "blob_ref": {"type": "string", "maxLength": 512},
+    "fetched_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "expires_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "etag": {"type": "string", "maxLength": 512},
+    "last_modified": {"type": "string", "maxLength": 512},
+    "retry_after": {"type": "string", "maxLength": 512},
+    "hit_count": {"type": "integer", "minimum": 0}
+  },
+  "additionalProperties": true,
+  "required": ["kind", "key", "status", "fetched_at", "expires_at"]
+}

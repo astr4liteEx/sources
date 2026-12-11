@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	chainrecord "github.com/astr4liteEx/chainkit/record"
+
+	"github.com/astr4liteEx/sources/internal/jsonx"
 )
 
 func validateFixture(t *testing.T, path string) []Problem {
@@ -266,6 +268,96 @@ func TestEveryKindHasSchemaName(t *testing.T) {
 	for kind := range Kinds() {
 		if !strings.HasPrefix(kind, "sources-") {
 			t.Errorf("kind %q lacks the sources- prefix", kind)
+		}
+	}
+}
+
+func TestCacheKeyHasNoPrivateIdentifiers(t *testing.T) {
+	key := CacheKey{
+		SourceID:        "acme-lifecycle",
+		SourceReleaseID: "srel-acme-lifecycle-1",
+		Query:           map[string]string{"product": "widgetrouter"},
+		RequestSHA256:   strings.Repeat("a", 64),
+		PolicyHash:      "sha256:" + strings.Repeat("b", 64),
+	}
+	data, err := jsonx.Marshal(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"subject_id", "asset_id", "hostname", "report_id", "path", "user"} {
+		if strings.Contains(string(data), forbidden) {
+			t.Fatalf("cache key contains %q: %s", forbidden, data)
+		}
+	}
+	if _, err := key.Digest(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIngestRunAndCacheRules(t *testing.T) {
+	ingest := *fixtureValue(t, KindIngestRun).(*IngestRun)
+	ingest.Status = "failed"
+	if problems := Validate(&ingest); !hasError(problems) {
+		t.Fatal("failed run with a snapshot passed")
+	}
+	ingest = *fixtureValue(t, KindIngestRun).(*IngestRun)
+	ingest.EndedAt = "2026-11-30T23:59:59Z"
+	if problems := Validate(&ingest); !hasError(problems) {
+		t.Fatal("ended before started passed")
+	}
+	cache := *fixtureValue(t, KindCacheEntry).(*CacheEntry)
+	cache.Status, cache.Negative = "negative", false
+	if problems := Validate(&cache); !hasError(problems) {
+		t.Fatal("negative status without the flag passed")
+	}
+	cache.Status, cache.Negative = "fresh", true
+	if problems := Validate(&cache); !hasError(problems) {
+		t.Fatal("negative flag on a fresh entry passed")
+	}
+}
+
+func TestRecordEmitIsDeterministic(t *testing.T) {
+	definition := fixtureValue(t, KindSourceDefinition).(*SourceDefinition)
+	var first, second bytes.Buffer
+	if err := chainrecord.Emit(&first, definition); err != nil {
+		t.Fatal(err)
+	}
+	if err := chainrecord.Emit(&second, definition); err != nil {
+		t.Fatal(err)
+	}
+	if first.String() != second.String() {
+		t.Fatalf("records drifted:\n%s\n%s", first.String(), second.String())
+	}
+	if !strings.HasSuffix(first.String(), "\n") || strings.Count(first.String(), "\n") != 1 {
+		t.Fatalf("not one JSON line: %q", first.String())
+	}
+}
+
+func TestEveryDecodedRecordEmitsDeterministically(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "records", "valid", "all.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rec, err := range chainrecord.Records(bytes.NewReader(data)) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, problems := Decode(rec)
+		if len(problems) > 0 || value == nil {
+			t.Fatalf("%s: %+v", rec.Kind, problems)
+		}
+		var first, second bytes.Buffer
+		if err := chainrecord.Emit(&first, value); err != nil {
+			t.Fatalf("%s: %v", rec.Kind, err)
+		}
+		if err := chainrecord.Emit(&second, value); err != nil {
+			t.Fatalf("%s: %v", rec.Kind, err)
+		}
+		if first.String() != second.String() {
+			t.Fatalf("%s: records drifted", rec.Kind)
+		}
+		if strings.Count(first.String(), "\n") != 1 || !strings.HasSuffix(first.String(), "\n") {
+			t.Fatalf("%s: not one JSON line", rec.Kind)
 		}
 	}
 }

@@ -47,12 +47,14 @@ var Predicates = []Predicate{
 	{
 		Name:        "eol_date",
 		ValueType:   ValueDate,
+		Unit:        "date",
 		Granularity: []string{"family", "product", "release", "version"},
 		Description: "The date the source says the product or release reaches end of life.",
 	},
 	{
 		Name:        "support_status",
 		ValueType:   ValueEnum,
+		Unit:        "status",
 		Values:      []string{"supported", "unsupported", "announced", "end_of_sale", "end_of_life", "unknown"},
 		Granularity: []string{"family", "product", "release", "version"},
 		Description: "The source's support state, kept as the source states it.",
@@ -60,30 +62,35 @@ var Predicates = []Predicate{
 	{
 		Name:        "release_date",
 		ValueType:   ValueDate,
+		Unit:        "date",
 		Granularity: []string{"product", "release", "version"},
 		Description: "The date the source says a release became available.",
 	},
 	{
 		Name:        "cve",
 		ValueType:   ValueString,
+		Unit:        "identifier",
 		Granularity: []string{"release", "version"},
 		Description: "A CVE identifier associated with the source entity or release.",
 	},
 	{
 		Name:        "affected_range",
 		ValueType:   ValueString,
+		Unit:        "version-range",
 		Granularity: []string{"release", "version"},
 		Description: "The source's affected version range, kept as source text.",
 	},
 	{
 		Name:        "fixed_version",
 		ValueType:   ValueString,
+		Unit:        "version",
 		Granularity: []string{"release", "version"},
 		Description: "The first version the source says fixes the issue.",
 	},
 	{
 		Name:        "severity",
 		ValueType:   ValueEnum,
+		Unit:        "severity",
 		Values:      []string{"none", "low", "medium", "high", "critical", "unknown"},
 		Granularity: []string{"release", "version"},
 		Description: "The source's severity for a vulnerability claim.",
@@ -91,6 +98,7 @@ var Predicates = []Predicate{
 	{
 		Name:        "kev",
 		ValueType:   ValueBool,
+		Unit:        "boolean",
 		Granularity: []string{"release", "version"},
 		Description: "Whether the source lists the vulnerability as known exploited.",
 	},
@@ -215,8 +223,14 @@ var OnStalePolicies = []string{"serve-stale-marked", "error", "refresh"}
 // FailurePolicies describe a failed refresh transaction.
 var FailurePolicies = []string{"keep-old", "empty", "fail-run"}
 
+// CacheStatuses describe a disposable request-cache entry.
+var CacheStatuses = []string{"fresh", "stale", "negative"}
+
 // SnapshotStatuses describe a dataset snapshot's completeness.
 var SnapshotStatuses = []string{"complete", "partial", "stale"}
+
+// IngestStatuses describe one refresh transaction.
+var IngestStatuses = []string{"committed", "failed", "partial"}
 
 // HighStakesPredicates require a confirmed or exact match before a subject
 // fact may be stored. The list is policy data, not a property of a source.

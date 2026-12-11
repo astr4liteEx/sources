@@ -1,0 +1,2 @@
+{"entity_key":"widgetrouter","name":"WidgetRouter","predicate":"eol_date","value":"2027-06-30","identifiers":{"cpe":"cpe:2.3:h:acme:widgetrouter:*:*:*:*:*:*:*:*","product_id":"widgetrouter","purl":"pkg:generic/widgetrouter@1.0"}}
+{"entity_key":"widgetrouter","name":"WidgetRouter","predicate":"support_status","value":"end_of_life","identifiers":{"cpe":"cpe:2.3:h:acme:widgetrouter:*:*:*:*:*:*:*:*","product_id":"widgetrouter","purl":"pkg:generic/widgetrouter@1.0"}}

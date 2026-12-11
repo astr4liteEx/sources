@@ -1,6 +1,7 @@
-// Command sources is the inventory-facing source and fact platform. The 03.1
-// scaffold has only the tool identity; later plan 03 steps add source packs,
-// records, the fact store and network commands. See README.md.
+// Command sources is the inventory-facing source and fact platform. This
+// checkout has the 03.2 pack/record schema and offline validation; fetching,
+// storage, matching and assetcheck integration arrive in later plan 03 steps.
+// See README.md.
 package main
 
 import (

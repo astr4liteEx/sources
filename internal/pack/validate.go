@@ -110,7 +110,8 @@ func (p *Pack) Validate() []Problem {
 	c.request(&p.Request)
 	c.inputsAndPlaceholders(p.Inputs, &p.Request)
 	c.extract(&p.Extract, outputs)
-	c.policy(&p.Policy)
+	c.normalization(&p.Normalization)
+	c.policy(&p.Policy, outputs)
 	c.fixtures(p.Fixtures)
 	return c.problems
 }
@@ -160,6 +161,7 @@ func (c *checker) outputs(outputs []Output) map[string]Output {
 			c.add(RuleDuplicate, "a pack declares each predicate once")
 		}
 		byPredicate[out.Predicate] = out
+		c.oneOf(prefix+".entity_kind", out.EntityKind, schema.EntityKinds)
 		c.oneOf(prefix+".granularity", out.Granularity, schema.Granularities)
 		if ok && !schema.Contains(p.Granularity, out.Granularity) {
 			c.add(RuleInvalidValue, "%s does not support %s granularity", out.Predicate, out.Granularity)
@@ -374,7 +376,19 @@ func (c *checker) checkFormat(field, format, predicate string) {
 	}
 }
 
-func (c *checker) policy(p *Policy) {
+func (c *checker) normalization(n *Normalization) {
+	c.extras(n.Extra)
+	c.field = "normalization.date_format"
+	if n.DateFormat != "" && n.DateFormat != "YYYY-MM-DD" {
+		c.add(RuleInvalidValue, "only YYYY-MM-DD is supported in pack schema version 1")
+	}
+	c.field = "normalization.version_values"
+	if n.VersionValues != "" && n.VersionValues != "raw" {
+		c.add(RuleInvalidValue, "only raw is supported in pack schema version 1")
+	}
+}
+
+func (c *checker) policy(p *Policy, outputs map[string]Output) {
 	c.extras(p.Extra)
 	c.field = "policy.ttl_seconds"
 	if p.TTLSeconds <= 0 {
@@ -400,6 +414,53 @@ func (c *checker) policy(p *Policy) {
 	c.oneOf("policy.on_miss", p.OnMiss, schema.OnMissPolicies)
 	c.oneOf("policy.on_stale", p.OnStale, schema.OnStalePolicies)
 	c.oneOf("policy.failure", p.Failure, schema.FailurePolicies)
+	for name, override := range p.Predicates {
+		if _, ok := outputs[name]; !ok {
+			c.field = "policy.predicates." + name
+			c.add(RuleUnknownPredicate, "%q is not a declared output predicate", name)
+		}
+		c.predicatePolicy("policy.predicates."+name, override)
+	}
+}
+
+func (c *checker) predicatePolicy(prefix string, p PredicatePolicy) {
+	c.extras(p.Extra)
+	if p.TTLSeconds != nil {
+		c.field = prefix + ".ttl_seconds"
+		if *p.TTLSeconds <= 0 {
+			c.add(RuleInvalidValue, "must be a positive number of seconds")
+		}
+	}
+	if p.NegativeTTLSeconds != nil {
+		c.field = prefix + ".negative_ttl_seconds"
+		if *p.NegativeTTLSeconds < 0 {
+			c.add(RuleInvalidValue, "must not be negative")
+		}
+	}
+	if p.RefreshSeconds != nil {
+		c.field = prefix + ".refresh_seconds"
+		if *p.RefreshSeconds <= 0 {
+			c.add(RuleInvalidValue, "must be a positive number of seconds")
+		}
+	}
+	if p.RetainDays != nil {
+		c.field = prefix + ".retain_days"
+		if *p.RetainDays < 0 {
+			c.add(RuleInvalidValue, "must not be negative")
+		}
+	}
+	if p.Store != nil {
+		c.oneOf(prefix+".store", *p.Store, schema.StorePolicies)
+	}
+	if p.OnMiss != nil {
+		c.oneOf(prefix+".on_miss", *p.OnMiss, schema.OnMissPolicies)
+	}
+	if p.OnStale != nil {
+		c.oneOf(prefix+".on_stale", *p.OnStale, schema.OnStalePolicies)
+	}
+	if p.Failure != nil {
+		c.oneOf(prefix+".failure", *p.Failure, schema.FailurePolicies)
+	}
 }
 
 func (c *checker) fixtures(fixtures []Fixture) {

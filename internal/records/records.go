@@ -7,6 +7,7 @@ package records
 import (
 	"encoding/json/jsontext"
 
+	"github.com/astr4liteEx/sources/internal/jsonx"
 	"github.com/astr4liteEx/sources/internal/schema"
 )
 
@@ -23,7 +24,9 @@ const (
 	KindFact             = "sources-fact"
 	KindMatch            = "sources-match"
 	KindConflict         = "sources-conflict"
+	KindCacheEntry       = "sources-cache-entry"
 	KindSnapshot         = "sources-snapshot"
+	KindIngestRun        = "sources-ingest-run"
 )
 
 // Kinds returns every owned record kind and its current schema version.
@@ -39,7 +42,9 @@ func Kinds() map[string]int {
 		KindFact:             schema.RecordVersion,
 		KindMatch:            schema.RecordVersion,
 		KindConflict:         schema.RecordVersion,
+		KindCacheEntry:       schema.RecordVersion,
 		KindSnapshot:         schema.RecordVersion,
+		KindIngestRun:        schema.RecordVersion,
 	}
 }
 
@@ -61,6 +66,8 @@ type SourceDefinition struct {
 	TermsURL      string                    `json:"terms_url"`
 	Homepage      string                    `json:"homepage,omitzero"`
 	Maintainer    string                    `json:"maintainer"`
+	ContentHash   string                    `json:"content_hash"`
+	PolicyHash    string                    `json:"policy_hash"`
 	Fixtures      []DefinitionFixture       `json:"fixtures"`
 	Supersedes    string                    `json:"supersedes,omitzero"`
 	Extra         map[string]jsontext.Value `json:",embed"`
@@ -83,6 +90,7 @@ type DefinitionInput struct {
 // DefinitionOutput is one predicate a definition may produce.
 type DefinitionOutput struct {
 	Predicate   string                    `json:"predicate"`
+	EntityKind  string                    `json:"entity_kind"`
 	Granularity string                    `json:"granularity"`
 	Unit        string                    `json:"unit,omitzero"`
 	Description string                    `json:"description,omitzero"`
@@ -123,15 +131,30 @@ func (SourceRelease) RecordSchemaVersion() int { return schema.RecordVersion }
 
 // SourcePolicy is the per-source durable, cache and failure policy.
 type SourcePolicy struct {
-	TTLSeconds         int                       `json:"ttl_seconds"`
-	NegativeTTLSeconds int                       `json:"negative_ttl_seconds"`
-	RefreshSeconds     int                       `json:"refresh_seconds"`
-	Store              string                    `json:"store"`
-	RetainDays         int                       `json:"retain_days"`
-	Offline            *bool                     `json:"offline"`
-	OnMiss             string                    `json:"on_miss"`
-	OnStale            string                    `json:"on_stale"`
-	Failure            string                    `json:"failure"`
+	TTLSeconds         int                        `json:"ttl_seconds"`
+	NegativeTTLSeconds int                        `json:"negative_ttl_seconds"`
+	RefreshSeconds     int                        `json:"refresh_seconds"`
+	Store              string                     `json:"store"`
+	RetainDays         int                        `json:"retain_days"`
+	Offline            *bool                      `json:"offline"`
+	OnMiss             string                     `json:"on_miss"`
+	OnStale            string                     `json:"on_stale"`
+	Failure            string                     `json:"failure"`
+	Predicates         map[string]PredicatePolicy `json:"predicates,omitempty"`
+	Extra              map[string]jsontext.Value  `json:",embed"`
+}
+
+// PredicatePolicy overrides the source policy for one predicate.
+type PredicatePolicy struct {
+	TTLSeconds         *int                      `json:"ttl_seconds,omitempty"`
+	NegativeTTLSeconds *int                      `json:"negative_ttl_seconds,omitempty"`
+	RefreshSeconds     *int                      `json:"refresh_seconds,omitempty"`
+	Store              *string                   `json:"store,omitempty"`
+	RetainDays         *int                      `json:"retain_days,omitempty"`
+	Offline            *bool                     `json:"offline,omitempty"`
+	OnMiss             *string                   `json:"on_miss,omitempty"`
+	OnStale            *string                   `json:"on_stale,omitempty"`
+	Failure            *string                   `json:"failure,omitempty"`
 	Extra              map[string]jsontext.Value `json:",embed"`
 }
 
@@ -400,3 +423,62 @@ type Snapshot struct {
 
 func (Snapshot) RecordKind() string       { return KindSnapshot }
 func (Snapshot) RecordSchemaVersion() int { return schema.RecordVersion }
+
+// CacheKey is the disposable request-cache identity. It deliberately has no
+// subject, asset, hostname, report path or other private identifier: only the
+// source release, the declared query values, the request digest and the
+// relevant policy hash.
+type CacheKey struct {
+	SourceID        string            `json:"source_id"`
+	SourceReleaseID string            `json:"source_release_id"`
+	Query           map[string]string `json:"query"`
+	RequestSHA256   string            `json:"request_sha256"`
+	PolicyHash      string            `json:"policy_hash"`
+}
+
+// Digest returns the deterministic cache key hash.
+func (k CacheKey) Digest() (string, error) { return jsonx.Hash(k) }
+
+// CacheEntry is one short-TTL request-cache entry. It is mutable and
+// disposable; clearing it never touches facts or snapshots.
+type CacheEntry struct {
+	Kind           string                    `json:"kind"`
+	SchemaVersion  int                       `json:"schema_version,omitzero"`
+	Key            CacheKey                  `json:"key"`
+	Status         string                    `json:"status"`
+	Negative       bool                      `json:"negative,omitzero"`
+	ResponseSHA256 string                    `json:"response_sha256,omitzero"`
+	BlobRef        string                    `json:"blob_ref,omitzero"`
+	FetchedAt      string                    `json:"fetched_at"`
+	ExpiresAt      string                    `json:"expires_at"`
+	ETag           string                    `json:"etag,omitzero"`
+	LastModified   string                    `json:"last_modified,omitzero"`
+	RetryAfter     string                    `json:"retry_after,omitzero"`
+	HitCount       int                       `json:"hit_count,omitzero"`
+	Extra          map[string]jsontext.Value `json:",embed"`
+}
+
+func (CacheEntry) RecordKind() string       { return KindCacheEntry }
+func (CacheEntry) RecordSchemaVersion() int { return schema.RecordVersion }
+
+// IngestRun is one refresh transaction's audit record. A failed run commits
+// nothing and therefore names no new snapshot.
+type IngestRun struct {
+	Kind               string                    `json:"kind"`
+	SchemaVersion      int                       `json:"schema_version,omitzero"`
+	ID                 string                    `json:"id"`
+	SourceReleaseID    string                    `json:"source_release_id"`
+	StartedAt          string                    `json:"started_at"`
+	EndedAt            string                    `json:"ended_at"`
+	RequestCount       int                       `json:"request_count,omitzero"`
+	Bytes              int64                     `json:"bytes,omitzero"`
+	ParseErrors        int                       `json:"parse_errors,omitzero"`
+	ObservationCount   int                       `json:"observation_count,omitzero"`
+	SnapshotID         string                    `json:"snapshot_id,omitzero"`
+	PreviousSnapshotID string                    `json:"previous_snapshot_id,omitzero"`
+	Status             string                    `json:"status"`
+	Extra              map[string]jsontext.Value `json:",embed"`
+}
+
+func (IngestRun) RecordKind() string       { return KindIngestRun }
+func (IngestRun) RecordSchemaVersion() int { return schema.RecordVersion }

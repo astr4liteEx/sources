@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"os"
 	"strings"
 
 	chainrecord "github.com/astr4liteEx/chainkit/record"
@@ -44,7 +45,16 @@ func Check(path string, data []byte) Result {
 		return res
 	}
 	res.Packs = 1
-	_, problems := pack.Validate(data)
+	var problems []pack.Problem
+	if path != "-" {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			_, problems = pack.ValidateFile(path)
+		} else {
+			_, problems = pack.Validate(data)
+		}
+	} else {
+		_, problems = pack.Validate(data)
+	}
 	for _, p := range problems {
 		res.Problems = append(res.Problems, Problem{File: path, Field: p.Field, Rule: p.Rule, Level: p.Level, Message: p.Message})
 	}

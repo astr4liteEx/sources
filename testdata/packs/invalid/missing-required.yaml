@@ -11,6 +11,7 @@ inputs:
     required: true
 outputs:
   - predicate: eol_date
+    entity_kind: product
     granularity: product
 request:
   mode: query

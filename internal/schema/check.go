@@ -18,7 +18,7 @@ var (
 	envName         = regexp.MustCompile(`^[A-Z][A-Z0-9_]{2,63}$`)
 	headerName      = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]+$`)
 	cvePattern      = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,}$`)
-	secretAssign    = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password)\s*[:=]\s*["']?[A-Za-z0-9_./+=-]{16,}`)
+	secretAssign    = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|token|secret|password)\s*["']?\s*[:=]\s*["']?[A-Za-z0-9_./+=-]{16,}`)
 	secretToken     = regexp.MustCompile(`(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)`)
 	placeholder     = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
 	sha256Pattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)

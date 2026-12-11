@@ -219,9 +219,13 @@ func checkValue(c *checker, predicate string, value jsontext.Value, unit string)
 		}
 	}
 	c.field = "unit"
-	if unit != "" && p.Unit == "" {
-		c.add(RuleInvalidValue, "%s does not take a unit", predicate)
-	} else if unit != "" && unit != p.Unit {
+	if p.Unit == "" {
+		if unit != "" {
+			c.add(RuleInvalidValue, "%s does not take a unit", predicate)
+		}
+	} else if unit == "" {
+		c.add(RuleMissingField, "is required for %s", predicate)
+	} else if unit != p.Unit {
 		c.add(RuleInvalidValue, "must be %q", p.Unit)
 	}
 }
@@ -294,8 +298,12 @@ func Decode(rec chainrecord.Rec) (any, []Problem) {
 		v = &Match{}
 	case KindConflict:
 		v = &Conflict{}
+	case KindCacheEntry:
+		v = &CacheEntry{}
 	case KindSnapshot:
 		v = &Snapshot{}
+	case KindIngestRun:
+		v = &IngestRun{}
 	default:
 		return nil, []Problem{{Line: rec.Line, Field: "kind", Rule: RuleUnknownKind, Level: LevelError, Message: fmt.Sprintf("%q is not a sources record kind", rec.Kind)}}
 	}
@@ -370,6 +378,7 @@ func Validate(v any) []Problem {
 			if !ok {
 				c.add(RuleUnknownPredicate, "%q is not in vocabulary version %d", out.Predicate, schema.VocabularyVersion)
 			}
+			c.oneOf(prefix+".entity_kind", out.EntityKind, schema.EntityKinds)
 			c.oneOf(prefix+".granularity", out.Granularity, schema.Granularities)
 			if ok && !schema.Contains(p.Granularity, out.Granularity) {
 				c.add(RuleInvalidValue, "%s does not support %s granularity", out.Predicate, out.Granularity)
@@ -387,6 +396,14 @@ func Validate(v any) []Problem {
 		c.url("terms_url", r.TermsURL, true)
 		c.url("homepage", r.Homepage, false)
 		c.required("maintainer", r.Maintainer)
+		c.field = "content_hash"
+		if !schema.ValidContentHash(r.ContentHash) {
+			c.add(RuleInvalidValue, "must be sha256:<64 lowercase hex>")
+		}
+		c.field = "policy_hash"
+		if !schema.ValidContentHash(r.PolicyHash) {
+			c.add(RuleInvalidValue, "must be sha256:<64 lowercase hex>")
+		}
 		if len(r.Fixtures) == 0 {
 			c.field = "fixtures"
 			c.add(RuleMissingField, "at least one fixture is required")
@@ -591,6 +608,40 @@ func Validate(v any) []Problem {
 			c.field = "superseded_by"
 			c.add(RuleMissingField, "is required when status is superseded")
 		}
+	case *IngestRun:
+		c.extras(r.Extra)
+		c.id("id", r.ID)
+		c.id("source_release_id", r.SourceReleaseID)
+		c.time("started_at", r.StartedAt, true)
+		c.time("ended_at", r.EndedAt, true)
+		if r.StartedAt != "" && r.EndedAt != "" {
+			started, okS := schema.TimeValue(r.StartedAt)
+			ended, okE := schema.TimeValue(r.EndedAt)
+			if okS && okE && ended.Before(started) {
+				c.field = "ended_at"
+				c.add(RuleInvalidValue, "must not be before started_at")
+			}
+		}
+		for _, count := range []struct {
+			name  string
+			value int64
+		}{{"request_count", int64(r.RequestCount)}, {"bytes", r.Bytes}, {"parse_errors", int64(r.ParseErrors)}, {"observation_count", int64(r.ObservationCount)}} {
+			if count.value < 0 {
+				c.field = count.name
+				c.add(RuleInvalidValue, "must not be negative")
+			}
+		}
+		c.oneOf("status", r.Status, schema.IngestStatuses)
+		if r.SnapshotID != "" {
+			c.id("snapshot_id", r.SnapshotID)
+		}
+		if r.PreviousSnapshotID != "" {
+			c.id("previous_snapshot_id", r.PreviousSnapshotID)
+		}
+		if r.Status == "failed" && r.SnapshotID != "" {
+			c.field = "snapshot_id"
+			c.add(RuleInvalidValue, "a failed run commits nothing and names no new snapshot")
+		}
 	case *Match:
 		c.extras(r.Extra)
 		c.id("id", r.ID)
@@ -740,6 +791,74 @@ func Validate(v any) []Problem {
 			c.time("resolution.at", r.Resolution.At, true)
 		}
 		c.checkSupersedesSelf(r.ID, r.Supersedes)
+	case *CacheEntry:
+		c.extras(r.Extra)
+		if r.Key.Query == nil {
+			c.field = "key.query"
+			c.add(RuleMissingField, "is required; use {} for a dataset request")
+		}
+		c.id("key.source_id", r.Key.SourceID)
+		c.id("key.source_release_id", r.Key.SourceReleaseID)
+		for name, value := range r.Key.Query {
+			c.field = "key.query." + name
+			if !schema.ValidInputName(name) {
+				c.add(RuleInvalidValue, "%q is not a declared input name", name)
+			}
+			if len(value) > 512 || strings.ContainsAny(value, "\r\n\x00") {
+				c.add(RuleInvalidValue, "must be at most 512 bytes on one line")
+			}
+			if schema.SecretText(name + "=" + value) {
+				c.add(RuleSecret, "cache keys must not contain secrets")
+			}
+		}
+		c.sha256("key.request_sha256", r.Key.RequestSHA256)
+		c.field = "key.policy_hash"
+		if !schema.ValidContentHash(r.Key.PolicyHash) {
+			c.add(RuleInvalidValue, "must be sha256:<64 lowercase hex>")
+		}
+		c.oneOf("status", r.Status, schema.CacheStatuses)
+		if r.Status == "negative" && !r.Negative {
+			c.field = "negative"
+			c.add(RuleInvalidValue, "must be true when status is negative")
+		}
+		if r.Status != "negative" && r.Negative {
+			c.field = "negative"
+			c.add(RuleInvalidValue, "must be false unless status is negative")
+		}
+		if r.Negative {
+			if r.ResponseSHA256 != "" || r.BlobRef != "" {
+				c.field = "response_sha256"
+				c.add(RuleInvalidValue, "a negative cache entry has no response body")
+			}
+		} else {
+			c.sha256("response_sha256", r.ResponseSHA256)
+		}
+		if r.BlobRef != "" {
+			c.field = "blob_ref"
+			if len(r.BlobRef) > 512 || strings.ContainsAny(r.BlobRef, "\r\n\x00") {
+				c.add(RuleInvalidValue, "must be one line up to 512 bytes")
+			}
+		}
+		c.time("fetched_at", r.FetchedAt, true)
+		c.time("expires_at", r.ExpiresAt, true)
+		if r.FetchedAt != "" && r.ExpiresAt != "" {
+			fetched, okF := schema.TimeValue(r.FetchedAt)
+			expires, okE := schema.TimeValue(r.ExpiresAt)
+			if okF && okE && expires.Before(fetched) {
+				c.field = "expires_at"
+				c.add(RuleInvalidValue, "must not be before fetched_at")
+			}
+		}
+		for _, field := range []struct{ name, value string }{{"etag", r.ETag}, {"last_modified", r.LastModified}, {"retry_after", r.RetryAfter}} {
+			if field.value != "" && (len(field.value) > 512 || strings.ContainsAny(field.value, "\r\n\x00")) {
+				c.field = field.name
+				c.add(RuleInvalidValue, "must be one line up to 512 bytes")
+			}
+		}
+		if r.HitCount < 0 {
+			c.field = "hit_count"
+			c.add(RuleInvalidValue, "must not be negative")
+		}
 	case *Snapshot:
 		c.extras(r.Extra)
 		c.id("id", r.ID)
@@ -797,6 +916,53 @@ func (c *checker) policy(p *SourcePolicy) {
 	c.oneOf("policy.on_miss", p.OnMiss, schema.OnMissPolicies)
 	c.oneOf("policy.on_stale", p.OnStale, schema.OnStalePolicies)
 	c.oneOf("policy.failure", p.Failure, schema.FailurePolicies)
+	for name, override := range p.Predicates {
+		if !schema.Contains(schema.PredicateNames(), name) {
+			c.field = "policy.predicates." + name
+			c.add(RuleUnknownPredicate, "%q is not in vocabulary version %d", name, schema.VocabularyVersion)
+		}
+		c.predicatePolicy("policy.predicates."+name, override)
+	}
+}
+
+func (c *checker) predicatePolicy(prefix string, p PredicatePolicy) {
+	c.extras(p.Extra)
+	if p.TTLSeconds != nil {
+		c.field = prefix + ".ttl_seconds"
+		if *p.TTLSeconds <= 0 {
+			c.add(RuleInvalidValue, "must be a positive number of seconds")
+		}
+	}
+	if p.NegativeTTLSeconds != nil {
+		c.field = prefix + ".negative_ttl_seconds"
+		if *p.NegativeTTLSeconds < 0 {
+			c.add(RuleInvalidValue, "must not be negative")
+		}
+	}
+	if p.RefreshSeconds != nil {
+		c.field = prefix + ".refresh_seconds"
+		if *p.RefreshSeconds <= 0 {
+			c.add(RuleInvalidValue, "must be a positive number of seconds")
+		}
+	}
+	if p.RetainDays != nil {
+		c.field = prefix + ".retain_days"
+		if *p.RetainDays < 0 {
+			c.add(RuleInvalidValue, "must not be negative")
+		}
+	}
+	if p.Store != nil {
+		c.oneOf(prefix+".store", *p.Store, schema.StorePolicies)
+	}
+	if p.OnMiss != nil {
+		c.oneOf(prefix+".on_miss", *p.OnMiss, schema.OnMissPolicies)
+	}
+	if p.OnStale != nil {
+		c.oneOf(prefix+".on_stale", *p.OnStale, schema.OnStalePolicies)
+	}
+	if p.Failure != nil {
+		c.oneOf(prefix+".failure", *p.Failure, schema.FailurePolicies)
+	}
 }
 
 func (c *checker) checkSupersedesSelf(id, supersedes string) {

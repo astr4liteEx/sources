@@ -62,6 +62,8 @@ func (s *Stream) Add(v any, line int) []Problem {
 		e.predicate = r.Predicate
 	case *Snapshot:
 		e.id, e.kind, e.sourceEntity = r.ID, r.Kind, r.SourceReleaseID
+	case *IngestRun:
+		e.id, e.kind, e.sourceEntity = r.ID, r.Kind, r.SourceReleaseID
 	default:
 		return nil
 	}

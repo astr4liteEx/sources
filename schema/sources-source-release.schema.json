@@ -132,6 +132,62 @@
             "empty",
             "fail-run"
           ]
+        },
+        "predicates": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "ttl_seconds": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "negative_ttl_seconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "refresh_seconds": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "store": {
+                "enum": [
+                  "fact",
+                  "snapshot",
+                  "cache-only"
+                ]
+              },
+              "retain_days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "offline": {
+                "type": "boolean"
+              },
+              "on_miss": {
+                "enum": [
+                  "unavailable",
+                  "not-found",
+                  "stale"
+                ]
+              },
+              "on_stale": {
+                "enum": [
+                  "serve-stale-marked",
+                  "error",
+                  "refresh"
+                ]
+              },
+              "failure": {
+                "enum": [
+                  "keep-old",
+                  "empty",
+                  "fail-run"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
         }
       },
       "additionalProperties": true,

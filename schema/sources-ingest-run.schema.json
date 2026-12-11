@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/astr4liteEx/sources/schema/sources-ingest-run.schema.json",
+  "title": "sources-ingest-run record",
+  "description": "One refresh transaction audit record. A failed run commits nothing. See docs/records.md.",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "sources-ingest-run"},
+    "schema_version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+    "source_release_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+    "started_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "ended_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "request_count": {"type": "integer", "minimum": 0},
+    "bytes": {"type": "integer", "minimum": 0},
+    "parse_errors": {"type": "integer", "minimum": 0},
+    "observation_count": {"type": "integer", "minimum": 0},
+    "snapshot_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+    "previous_snapshot_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,95}$"},
+    "status": {"enum": ["committed", "failed", "partial"]}
+  },
+  "additionalProperties": true,
+  "required": ["kind", "id", "source_release_id", "started_at", "ended_at", "status"]
+}

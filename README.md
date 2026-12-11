@@ -6,14 +6,17 @@ questions with dated facts instead of a live knowledgebase lookup.
 
 ## Status
 
-This is step 03.2. It defines the versioned source-pack authoring schema, the
-source-platform records, the fact vocabulary and `sources validate`. Fetching,
-storage, caching, matching, built-in sources and assetcheck integration arrive
-in later plan 03 steps. The default check uses no network and there is no
+This is step 03.2. It defines the versioned source-pack authoring schema with
+canonical content/policy hashes and offline fixture replay, the source-platform
+records (including cache and ingest run), the fact vocabulary and
+`sources pack validate`/`describe`. Fetching, storage, caching, matching,
+built-in sources and assetcheck integration arrive in later plan 03 steps. The default check uses no network and there is no
 knowledgebase dependency.
 
-- Pack format: [docs/packs.md](docs/packs.md)
-- Records, vocabulary and append-only rules: [docs/records.md](docs/records.md)
+- Pack format, canonical hashes and fixture replay:
+  [docs/packs.md](docs/packs.md)
+- Records, vocabulary and append-only rules:
+  [docs/records.md](docs/records.md)
 - Machine schemas: [schema/](schema/) with
   [pack.schema.json](schema/pack.schema.json) and
   [vocabulary.json](schema/vocabulary.json)
@@ -48,7 +51,9 @@ knowledgebase dependency.
 sources version     # one version record
 sources --version   # the same record
 sources --describe  # one JSON description of the tool
-sources validate <file>...  # check packs and records offline
+sources pack validate <file>...  # validate a pack and replay its fixtures
+sources pack describe <file>     # emit the validated source_definition record
+sources validate <file>...       # check packs and records offline
 sources help        # usage and the current command surface
 sources --help      # usage on stdout
 ```
@@ -90,6 +95,7 @@ go build ./cmd/sources
 ```text
 cmd/sources/          the binary
 internal/app/         command tree and the in-process entry point
+internal/jsonx/       deterministic JSON and content hashing
 internal/schema/      versions, fact vocabulary and shared checks
 internal/records/     record types, validation and append-only stream checks
 internal/pack/        YAML pack parsing and validation

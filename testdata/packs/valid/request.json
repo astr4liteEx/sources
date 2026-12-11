@@ -1,0 +1,5 @@
+{
+  "inputs": {"product": "widgetrouter"},
+  "method": "GET",
+  "url": "https://docs.example.test/acme/lifecycle?product=widgetrouter"
+}

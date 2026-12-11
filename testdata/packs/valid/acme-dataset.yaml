@@ -14,6 +14,7 @@ tags:
 inputs: []
 outputs:
   - predicate: release_date
+    entity_kind: release
     granularity: release
 request:
   mode: dataset
@@ -45,6 +46,6 @@ policy:
   failure: keep-old
 fixtures:
   - name: releases
-    request: request.json
-    response: response.json
-    observations: observations.jsonl
+    request: dataset-request.json
+    response: dataset-response.json
+    observations: dataset-observations.jsonl

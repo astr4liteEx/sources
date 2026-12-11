@@ -1,0 +1,37 @@
+schema_version: 1
+id: duplicate-key
+version: 1.0.0
+name: First name
+name: Second name
+description: Duplicate YAML key fixture.
+maintainer: Test
+license: CC0-1.0
+terms_url: https://docs.example.test/terms
+inputs:
+  - {name: product, type: product, required: true}
+outputs:
+  - {predicate: eol_date, entity_kind: product, granularity: product}
+request:
+  mode: query
+  method: GET
+  url: https://docs.example.test/lifecycle?product={product}
+  timeout_ms: 10000
+  max_bytes: 1048576
+extract:
+  record_path: /items
+  entity_key: /name
+  name: /name
+  fields:
+    - {predicate: eol_date, path: /eol, format: date}
+policy:
+  ttl_seconds: 900
+  negative_ttl_seconds: 300
+  refresh_seconds: 2592000
+  store: fact
+  retain_days: 90
+  offline: true
+  on_miss: unavailable
+  on_stale: serve-stale-marked
+  failure: keep-old
+fixtures:
+  - {name: sample, request: request.json, response: response.json, observations: observations.jsonl}
