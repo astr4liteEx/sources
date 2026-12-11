@@ -124,7 +124,9 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   vulnerability/dataset-row identity, with an optional CPE, PURL or product ID.
 - **subject / subject_alias** — inventory identity facets supplied by
   assetlist, and append-only alias records. A withdrawn alias is a new record;
-  a subject record never carries a hostname or private path.
+  a subject record never carries a hostname or private path. A new subject
+  revision replaces the current row and keeps the previous revision in local
+  store history; the wire record stays immutable in shape.
 - **raw_observation** — untouched response reference: source release, request
   URL/method/status/params, fetch time, content type, byte count, SHA-256 and
   optional blob reference. No headers or credentials.
@@ -139,7 +141,9 @@ A tier-6 record is `ambiguous` (with `multiple_candidates`) or `rejected`
   `stale` or `rejected`.
 - **match** — subject/revision, source entity, tier, method, confidence,
   status, granularity, reasons, optional evidence and override, and an
-  optional re-evaluation key.
+  optional re-evaluation key. Generated matches also carry
+  `x-source_release_id` and, for the ambiguous queue, `x-candidates` listing
+  the tied entity ids. These are extension members, not a schema change.
 - **conflict** — two or more fact IDs for one subject and predicate, with
   severity and status. A resolution is a new record with actor and time.
 - **cache_entry** — a disposable request-cache entry: a key of source release,

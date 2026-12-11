@@ -146,10 +146,13 @@ matches, conflicts, snapshots, pins and cache; `--blobs` copies the
 content-addressed raw payload directory beside it. A backup or bundle target
 must not already exist.
 
-The store schema is version 1 and migrates by appending a version, never
-rewriting an applied migration. Adding the bundle record kind and the optional
-snapshot `as_of` is additive; the record schema version and the fact
-vocabulary stay at 1. See [records.md](records.md) for the wire shapes.
+The store schema is version 2 and migrates by appending a version, never
+rewriting an applied migration. Version 2 adds the local `subject_history`
+table for replaced inventory subject revisions; the wire `sources-subject`
+record and every record schema version stay at 1. Adding the bundle record
+kind and the optional snapshot `as_of` was additive in version 1. See
+[records.md](records.md) for the wire shapes and
+[matching.md](matching.md) for subject revisions and matches.
 
 ## Failure behavior
 

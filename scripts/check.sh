@@ -18,7 +18,10 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	internal/jsonx/jsonx.go internal/validate/validate.go \
 	internal/egress/egress.go internal/ratelimit/ratelimit.go \
 	internal/fetch/fetch.go internal/source/source.go internal/builtin/builtin.go \
-	internal/app/fetch.go internal/app/store.go \
+	internal/app/fetch.go internal/app/store.go internal/app/match.go \
+	internal/match/normalize.go internal/match/version.go internal/match/identifiers.go \
+	internal/match/evaluate.go internal/match/apply.go internal/store/identity.go \
+	docs/matching.md \
 	internal/blob/blob.go internal/cache/cache.go internal/policy/policy.go \
 	internal/store/store.go internal/store/commit.go internal/store/facts.go \
 	internal/store/cache.go internal/store/snapshots.go internal/store/state.go \
@@ -44,6 +47,7 @@ for file in README.md AGENTS.md VERSIONING.md LICENSE go.mod go.sum \
 	testdata/packs/valid/acme-lifecycle.yaml testdata/packs/valid/request.json \
 	testdata/packs/valid/response.json testdata/packs/valid/observations.jsonl \
 	testdata/records/valid/all.jsonl \
+	testdata/records/matching/release.jsonl testdata/records/matching/subjects.jsonl \
 	scripts/check.sh; do
 	[ -s "$file" ] || fail "missing or empty $file"
 done
@@ -141,6 +145,24 @@ grep -Fq '"kind":"sources-bundle"' "$tmp/bundle.jsonl"
 "$tmp/sources" facts list --current --data "$imported" |
 	grep -Fq '"id":"fact-acme-eol-1"'
 "$tmp/sources" cache clear --data "$data"
+
+mdata="$tmp/matching"
+"$tmp/sources" store init --data "$mdata"
+"$tmp/sources" ingest testdata/records/matching/release.jsonl --data "$mdata" >/dev/null
+"$tmp/sources" subject put testdata/records/matching/subjects.jsonl --data "$mdata" >"$tmp/matches.jsonl"
+grep -Fq '"subject_id":"subj-widgetapp-85"' "$tmp/matches.jsonl"
+grep -Fq '"status":"ambiguous"' "$tmp/matches.jsonl"
+"$tmp/sources" match ambiguous --data "$mdata" | grep -Fq '"kind":"sources-match"'
+"$tmp/sources" match unmatched --data "$mdata" | grep -Fq '"id":"subj-router-9300"'
+"$tmp/sources" alias add subj-router-9300 --alias ACME-WR4K --kind scanner \
+	--actor smoke --data "$mdata" | grep -Fq '"tier":3'
+match_id=$("$tmp/sources" match list --status proposed --subject subj-widgetapp-85 --data "$mdata" |
+	python3 -c 'import json,sys; print(json.loads(sys.stdin.readline())["id"])')
+"$tmp/sources" match confirm "$match_id" --actor smoke --note smoke --data "$mdata" |
+	grep -Fq '"status":"confirmed"'
+"$tmp/sources" match re-evaluate --subject subj-widgetapp-85 --data "$mdata" >/dev/null
+"$tmp/sources" match list --status confirmed --data "$mdata" | grep -Fq '"tier":0'
+"$tmp/sources" match conflicts --open --data "$data" | grep -Fq '"kind":"sources-conflict"' 
 
 if "$tmp/sources" fetch --builtin eol-network --fixture exact-and-similar >/dev/null 2>&1; then
 	fail "disabled built-in fetched without --enable"
