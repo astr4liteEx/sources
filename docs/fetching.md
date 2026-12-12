@@ -166,6 +166,7 @@ checks cover both packs' goldens, malformed and partial payloads, missing
 auth, timeout and size limits, rate-limit/`Retry-After`, cross-host and
 private-host rejection, and repeated-run byte equality.
 
-03.4 adds an opt-in `--save` path that writes the fetched records, raw blob,
-ingest run and a live request-cache entry to the local store. See
-[storage.md](storage.md). Matching and assetcheck integration are 03.5-03.6.
+An opt-in `--save` path writes the fetched records, raw blob, ingest run and a
+live request-cache entry to the local store. See [storage.md](storage.md).
+Matching and assetcheck integration are in [matching.md](matching.md) and
+[query.md](query.md).

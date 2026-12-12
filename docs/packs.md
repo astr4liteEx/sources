@@ -184,7 +184,7 @@ Pack request URLs are HTTPS only, must have a host, must not contain userinfo
 and must not be `localhost` or a literal loopback, private, link-local,
 multicast or unspecified address. A later fetch step must resolve DNS and
 re-check after resolution, reject redirects to another host and enforce the
-declared byte and time limits; those checks are not claimed by 03.2.
+declared byte and time limits; the validator does not claim those checks.
 
 ## Versioning
 
@@ -224,9 +224,8 @@ mistyped claim fails validation. The valid examples are in
 The check is `sources pack validate <file>...` or
 `sources validate <file>...`; `sources pack describe <file>` emits the
 validated `sources-source-definition` record with both hashes, and
-`sources pack import <file>` records a disabled local install. 03.2 defines
-the pack and record schema; 03.3 adds the two built-in packs, bounded fetch
-and fixture replay; 03.4 adds the local store, cache, snapshots and bundle
-import/export; 03.5 adds matching; 03.6 adds the assetcheck query contract;
-03.7 adds [sources.md](sources.md) with the workflow, the hand-written custom
-pack and the trust/security rules.
+`sources pack import <file>` records a disabled local install. The pack and
+record schema, the built-in packs, bounded fetch and fixture replay, the local
+store, cache, snapshots and bundle import/export, matching and the assetcheck
+query contract are documented in this folder; [sources.md](sources.md) has the
+workflow, the hand-written custom pack and the trust/security rules.
