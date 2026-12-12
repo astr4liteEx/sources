@@ -1,0 +1,15 @@
+# Archives and release publication are implemented by chainkit. The tag body
+# is the release notes and chainkit checks the pinned version.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@main
+    with:
+      release-name: sources
+      chainkit-repository: astr4liteEx/chainkit
+      chainkit-ref: main
