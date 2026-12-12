@@ -22,12 +22,11 @@ func NewTool() *cli.Tool {
 		Name:    "sources",
 		Summary: "Fetch inventory source facts and match them to assets",
 		Long: "sources is the inventory-facing source/fact platform for the tools suite.\n\n" +
-			"This 03.7 step adds the local source workflow: validate and describe a\n" +
-			"declarative pack, import it as a disabled install, list and show\n" +
-			"installed releases, and remove an install with no provenance. A pack\n" +
-			"cannot set its own trust, carry a secret or execute code. Fetch, store,\n" +
-			"matching and manual decisions stay separate. The default check uses no\n" +
-			"network.",
+			"Validate and describe a declarative pack, import it as a disabled\n" +
+			"install, list and show installed releases, and remove an install with\n" +
+			"no provenance. A pack cannot set its own trust, carry a secret or\n" +
+			"execute code. Fetch, store, matching and manual decisions stay\n" +
+			"separate. The default check uses no network.",
 		Version: version.Version,
 		Commands: []*cobra.Command{
 			validateCommand(),

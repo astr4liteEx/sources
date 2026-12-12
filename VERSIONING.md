@@ -1,11 +1,10 @@
 # Versioning
 
-The repository has no remote and nothing is pushed, tagged or published.
-`scripts/release.sh --snapshot` builds local Linux amd64 and arm64 archives
-with `SHA256SUMS`; a non-snapshot run requires HEAD to be on a `v*` tag, and
-the archive name omits the leading `v`. Archives contain `bin/sources`,
-`install.sh`, `.chainkit/package.sh`, the README, LICENSE, AGENTS.md,
-VERSIONING.md, `schema/`, `docs/` and a `VERSION` file.
+Release archives are built from an exact `v*` tag, and the archive name omits
+the leading `v`. `scripts/release.sh --snapshot` builds the same local Linux
+amd64 and arm64 archives with `SHA256SUMS` without a tag. Archives contain
+`bin/sources`, `install.sh`, `.chainkit/package.sh`, the README, LICENSE,
+AGENTS.md, VERSIONING.md, `schema/`, `docs/` and a `VERSION` file.
 
 `internal/version.Version` is `dev` in a checkout. Release builds stamp it at
 link time:
@@ -33,8 +32,8 @@ published as [`schema/pack.schema.json`](schema/pack.schema.json) and
 changing an existing pack meaning needs a new version and a compatibility
 note; do not change a published version in place.
 
-Step 03.3 adds optional extraction and transport members to pack schema
-version 1: `rate_limit`, auth `required`/`header`/`scheme`, `nested`,
+Pack schema version 1 also carries optional extraction and transport members:
+`rate_limit`, auth `required`/`header`/`scheme`, `nested`,
 `identifier_lists`, `as_of`, `upstream_version`, and field
 `optional`/`values`/`default`/`at`/`valid_from`/`valid_to`/`cases`. They are
 optional, do not change the meaning of an existing pack, and a pack that uses
