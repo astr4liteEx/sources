@@ -45,7 +45,7 @@ scripts/install.sh --bin-dir "$HOME/.local/bin"
 
 The source installer builds `sources` and installs the binary; an archive's `install.sh` copies the stamped binary. Both accept `--bin-dir`. `scripts/release.sh --snapshot` builds the local Linux archives with `SHA256SUMS` and no tag or publication.
 
-Part of the [suite](https://github.com/astr4liteEx/suite); once the first release is published, install it with `suite install sources`.
+Part of the [suite](https://github.com/astr4liteEx/suite); install it with `suite install sources`.
 
 > [!IMPORTANT]
 > sources is developed and tested on Linux, and releases are Linux only.
